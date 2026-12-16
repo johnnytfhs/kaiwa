@@ -1,0 +1,1751 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日文會話練習</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --panel: #ffffff; --ink: #22252b; --muted: #6d727c; --line: #e2ded5;
+    --accent: #c8402f; --accent-ink: #ffffff; --bot: #ffffff; --me: #e9eef7;
+    --ok: #2f7d4f; --ok-bg: #e8f3ec; --fix: #9a5b00; --fix-bg: #fbf1dc; --err: #b3261e; --err-bg: #fbe9e7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17181c; --panel: #212329; --ink: #eceae5; --muted: #9a9fa9; --line: #33363e;
+      --accent: #e2604f; --accent-ink: #1a1a1a; --bot: #262930; --me: #2a3346;
+      --ok: #7cc79a; --ok-bg: #1f3329; --fix: #e6b55c; --fix-bg: #3a2f17; --err: #f2a59f; --err-bg: #40211f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.6 -apple-system, "Hiragino Sans", "PingFang TC", "Noto Sans TC", "Noto Sans JP", sans-serif;
+    display: flex; flex-direction: column;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  header h1 { font-size: 17px; margin: 0 auto 0 0; font-weight: 600; }
+  /* a select with its name beside it, so the two language choices cannot be mixed up */
+  .hl { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .hl select { font-size: 16px; }
+  select, input[type=text], input[type=password], button {
+    font: inherit; color: var(--ink); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px;
+  }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  main { flex: 1; overflow-y: auto; padding: 20px 16px; }
+  #log { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .empty { text-align: center; color: var(--muted); margin-top: 12vh; }
+  .empty p { margin: 6px 0 18px; }
+
+  .msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); }
+  .msg.bot { background: var(--bot); align-self: flex-start; border-bottom-left-radius: 4px; }
+  .msg.me { background: var(--me); align-self: flex-end; border-bottom-right-radius: 4px; }
+  .jp { font-size: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .jp.hidden { filter: blur(7px); cursor: pointer; user-select: none; }
+  .sub { font-size: 14px; color: var(--muted); margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .tools { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  body.all-gemini .gbtn { display: none; }
+  .tools button { font-size: 13px; padding: 2px 9px; border-radius: 999px; color: var(--muted); }
+  .note { font-size: 14px; margin-top: 8px; padding: 6px 10px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .note.ok { background: var(--ok-bg); color: var(--ok); }
+  .note.fix { background: var(--fix-bg); color: var(--fix); }
+  .note.fix b { display: block; font-size: 16px; }
+  .sys { align-self: center; font-size: 14px; padding: 8px 12px; border-radius: 8px; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sys.err { background: var(--err-bg); color: var(--err); }
+  .sys.info { color: var(--muted); }
+  .summary { align-self: stretch; max-width: 100%; background: var(--panel); }
+  .summary h2 { font-size: 15px; margin: 0 0 6px; }
+  .summary .body { white-space: pre-wrap; font-size: 15px; overflow-wrap: anywhere; }
+
+  footer { background: var(--panel); border-top: 1px solid var(--line); padding: 12px 16px; }
+  .bar { max-width: 760px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
+  #text { flex: 1; min-width: 0; padding: 10px 12px; font-size: 17px; }
+  #mic { width: 52px; height: 52px; border-radius: 50%; font-size: 22px; padding: 0; flex: none; }
+  #mic.on { background: var(--accent); border-color: var(--accent); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 25%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { #mic.on { animation: none; } }
+  #status { max-width: 760px; margin: 6px auto 0; font-size: 13px; color: var(--muted); min-height: 1.4em; }
+
+  dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); padding: 20px; width: min(520px, 92vw); }
+  dialog::backdrop { background: rgba(0,0,0,.4); }
+  dialog h2 { margin: 0 0 12px; font-size: 18px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .field input[type=text], .field input[type=password], .field select { width: 100%; }
+  .field small { display: block; color: var(--muted); font-size: 13px; margin-top: 3px; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; min-width: 0; }
+  .row > button { flex: none; }
+  #help { width: min(600px, 94vw); }
+  #help .lead { margin: 0 0 10px; }
+  #help h3 { font-size: 15px; margin: 16px 0 6px; }
+  #help a { color: var(--accent); overflow-wrap: anywhere; }
+  .steps { margin: 0; padding-left: 1.4em; font-size: 15px; }
+  .steps li { margin-bottom: 8px; }
+  .field .row { flex-wrap: wrap; }
+  .field .row > input { flex: 1 1 180px; }
+  /* long texts exist once per interface language; only the current one shows */
+  [data-only] { display: none; }
+  body[data-ui="zh"] [data-only="zh"], body[data-ui="ja"] [data-only="ja"], body[data-ui="en"] [data-only="en"] { display: block; }
+  /* settings show only what the chosen way of talking uses */
+  body[data-mode="live"] [data-mode="classic"], body[data-mode="classic"] [data-mode="live"] { display: none; }
+  body:not([data-scenario="custom"]) #customField { display: none; }
+  .adv { margin-bottom: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .adv summary { cursor: pointer; font-size: 14px; color: var(--muted); margin-bottom: 10px; }
+  .adv .advnote { display: block; color: var(--muted); font-size: 13px; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>日文會話練習</h1>
+  <label class="hl"><span data-t="uiLabel">選單語言</span>
+    <select id="ui">
+      <option value="zh">繁體中文</option>
+      <option value="ja">日本語</option>
+      <option value="en">English</option>
+    </select>
+  </label>
+  <label class="hl"><span data-t="langLabel">對話語言</span>
+    <select id="lang">
+      <option value="ja">日文</option>
+      <option value="en">英文</option>
+    </select>
+  </label>
+  <select id="scenario" data-ta="scenarioLabel"></select>
+  <select id="level" data-ta="levelLabel"></select>
+  <label style="font-size:14px"><input type="checkbox" id="showText"> <span data-t="showText">顯示字幕</span></label>
+  <button id="btnNew" data-t="new">重新開始</button>
+  <button id="btnSummary" data-t="review">結束並複習</button>
+  <button id="btnSettings" data-t="settings">設定</button>
+</header>
+
+<main id="main">
+  <div id="log">
+    <div class="empty" id="empty">
+      <div style="font-size:40px">🗣️</div>
+      <p data-t="intro">選好語言、情境和程度後按下開始，對方會先開口。</p>
+      <button class="primary" id="btnStart" data-t="start">開始對話</button>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="bar">
+    <button id="mic" data-tt="micTitle" data-ta="micTitle">🎤</button>
+    <input type="text" id="text" placeholder="按麥克風說日文，或直接打字後按 Enter" autocomplete="off" lang="ja">
+    <button id="send" class="primary" data-t="send">送出</button>
+  </div>
+  <div id="status" role="status"></div>
+</footer>
+
+<dialog id="dlg">
+  <h2 data-t="settings">設定</h2>
+  <div class="field">
+    <label for="apiKey">Gemini API Key</label>
+    <div class="row">
+      <input type="password" id="apiKey" autocomplete="off" data-tp="keyPh">
+      <button id="btnKeyHelp" type="button" aria-haspopup="dialog" data-t="keyHelp">如何取得？</button>
+      <button id="btnModels" type="button" data-t="loadModels">讀取模型清單</button>
+    </div>
+    <small data-t="keyNote">只存在這台電腦這個瀏覽器的 localStorage，只會送到 Google 的 API。</small>
+  </div>
+  <div class="field">
+    <label for="mode" data-t="mode">對話方式</label>
+    <select id="mode">
+      <option value="live" data-t="modeLive">即時語音：直接用聲音對話(推薦)</option>
+      <option value="classic" data-t="modeClassic">文字＋語音：一句一句處理</option>
+    </select>
+    <small data-mode="live" data-t="modeLiveNote">需要 Chrome 和麥克風，建議戴耳機。</small>
+    <small data-mode="classic" data-t="modeClassicNote">即時語音連不上時的備用方式。</small>
+  </div>
+  <div class="field" data-mode="live">
+    <label for="turnWait" data-t="wait">回應等待時間</label>
+    <select id="turnWait">
+      <option value="auto" data-t="waitAuto">自動(預設)</option>
+      <option value="1500" data-t="wait15">稍長：停頓約 1.5 秒後回答</option>
+      <option value="2500" data-t="wait25">長：停頓約 2.5 秒後回答</option>
+      <option value="4000" data-t="wait40">很長：停頓約 4 秒後回答</option>
+      <option value="manual" data-t="waitManual">手動：說完按麥克風才送出</option>
+    </select>
+    <small data-t="waitNote">還沒說完對方就開口時，選長一點，或選手動。</small>
+  </div>
+  <div class="field" data-mode="classic">
+    <label for="engine" data-t="engine">發音</label>
+    <select id="engine">
+      <option value="browser" data-t="engineBrowser">瀏覽器語音，想聽的句子再按「Gemini 聲音」(推薦)</option>
+      <option value="gemini" data-t="engineGemini">每一句都用 Gemini 聲音(免費額度很快用完)</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="voice" data-t="voice">聲音</label>
+    <select id="voice">
+      <optgroup data-tl="female">
+        <option value="Kore">Kore</option>
+        <option value="Aoede">Aoede</option>
+        <option value="Leda">Leda</option>
+        <option value="Zephyr">Zephyr</option>
+      </optgroup>
+      <optgroup data-tl="male">
+        <option value="Puck">Puck</option>
+        <option value="Charon">Charon</option>
+        <option value="Orus">Orus</option>
+        <option value="Fenrir">Fenrir</option>
+      </optgroup>
+    </select>
+    <small data-mode="classic" data-t="voiceNote">按「Gemini 聲音」時使用。</small>
+  </div>
+  <div class="field">
+    <label for="rate"><span data-t="rate">語速</span> <span id="rateVal"></span></label>
+    <input type="range" id="rate" min="0.6" max="1.3" step="0.05" style="width:100%">
+    <small data-mode="live" data-t="rateNote">只影響「再聽一次」；對方說話的速度會依程度自動調整。</small>
+  </div>
+  <div class="field" id="customField">
+    <label for="custom" data-t="custom">自訂情境</label>
+    <input type="text" id="custom" data-tp="customPh" autocomplete="off">
+  </div>
+  <details class="adv">
+    <summary data-t="adv">進階：模型(通常不用改)</summary>
+    <div class="field" data-mode="live">
+      <label for="liveModel" data-t="liveModel">即時語音模型</label>
+      <select id="liveModel"></select>
+    </div>
+    <div class="field">
+      <label for="chatModel" data-t="chatModel">文字模型</label>
+      <select id="chatModel"></select>
+      <small data-mode="live" data-t="chatNoteLive">用來做修正、翻譯和複習。</small>
+      <small data-mode="classic" data-t="chatNoteClassic">用來產生回覆、修正和複習。</small>
+    </div>
+    <div class="field" data-mode="classic">
+      <label for="ttsModel" data-t="ttsModel">Gemini 聲音模型</label>
+      <select id="ttsModel"></select>
+    </div>
+    <small class="advnote" data-t="advNote">模型不能用、忙碌或達到額度上限時，會自動改用清單中的其他模型。</small>
+  </details>
+  <div class="actions">
+    <small id="ver" style="margin-right:auto;align-self:center;color:var(--muted)"></small>
+    <button id="btnClose" class="primary" type="button" data-t="done">完成</button>
+  </div>
+</dialog>
+
+<dialog id="help" data-ta="helpTitle">
+  <div data-only="zh">
+  <h2>如何取得 Gemini API Key</h2>
+  <p class="lead">API Key 是一串讓這個網頁能使用 Google Gemini 的密碼。申請免費，不需要信用卡，大約 2 分鐘就能完成。</p>
+  <ol class="steps">
+    <li>用<b>自己的 Google 帳號</b>登入 Google AI Studio：<br>
+      <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">https://aistudio.google.com/apikey</a>(會開新分頁)</li>
+    <li>第一次使用時會出現服務條款，閱讀後勾選同意並繼續。</li>
+    <li>按下「<b>Create API key</b>」(建立 API 金鑰)。</li>
+    <li>如果畫面要求選擇專案，選「在新專案中建立」(Create API key in new project) 即可。</li>
+    <li>畫面會顯示一串很長的英數字，按「<b>Copy</b>」(複製)。</li>
+    <li>回到這個網頁，把它貼到「Gemini API Key」欄位，再按「<b>讀取模型清單</b>」。出現「已讀取」就完成了。</li>
+  </ol>
+  <h3>注意事項</h3>
+  <ul class="steps">
+    <li><b>不要把 Key 給別人或貼到公開的地方。</b>拿到 Key 的人可以用掉你的免費額度。</li>
+    <li><b>不需要設定付款方式。</b>只要沒有啟用計費(Billing)，就不會被收費；免費額度用完時只會暫時不能用，隔一段時間會恢復。</li>
+    <li>Key 只會存在這台裝置的這個瀏覽器裡。換手機、換電腦或換瀏覽器時，要重新貼一次。</li>
+    <li>使用免費額度時，對話內容可能會被 Google 用來改善服務，請不要說出機密或個人敏感資料。</li>
+    <li>如果懷疑 Key 外流，回到同一個頁面把它刪除，再建立一個新的即可。</li>
+    <li>畫面上的按鈕名稱可能會隨 Google 改版而略有不同。</li>
+  </ul>
+  </div>
+  <div data-only="ja">
+  <h2>Gemini API Key の取得方法</h2>
+  <p class="lead">API Key は、このページが Google Gemini を使うための合言葉のような文字列です。無料で、クレジットカードも不要です。2分ほどで取得できます。</p>
+  <ol class="steps">
+    <li><b>自分の Google アカウント</b>で Google AI Studio にログインします。<br>
+      <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">https://aistudio.google.com/apikey</a>(新しいタブで開きます)</li>
+    <li>初めて使うときは利用規約が表示されます。内容を確認し、同意して進みます。</li>
+    <li>「<b>Create API key</b>」(API キーを作成)を押します。</li>
+    <li>プロジェクトの選択を求められたら、「新しいプロジェクトで作成」(Create API key in new project)を選びます。</li>
+    <li>長い英数字の文字列が表示されるので、「<b>Copy</b>」(コピー)を押します。</li>
+    <li>このページに戻り、「Gemini API Key」の欄に貼り付けて「<b>モデル一覧を読み込む</b>」を押します。「読み込みました」と出れば完了です。</li>
+  </ol>
+  <h3>注意事項</h3>
+  <ul class="steps">
+    <li><b>Key を他人に渡したり、公開の場所に貼ったりしないでください。</b>Key を手に入れた人は、あなたの無料枠を使えてしまいます。</li>
+    <li><b>支払い方法の設定は不要です。</b>課金(Billing)を有効にしない限り、料金は発生しません。無料枠を使い切ると一時的に使えなくなり、しばらくすると回復します。</li>
+    <li>Key はこの端末のこのブラウザにだけ保存されます。スマホやパソコン、ブラウザを変えたときは貼り直してください。</li>
+    <li>無料枠では、会話の内容が Google のサービス改善に使われることがあります。機密や個人的な情報は話さないでください。</li>
+    <li>Key が漏れたかもしれないときは、同じページで削除して作り直してください。</li>
+    <li>Google 側の画面変更で、ボタンの名前が少し違っていることがあります。</li>
+  </ul>
+  </div>
+  <div data-only="en">
+  <h2>How to get a Gemini API key</h2>
+  <p class="lead">An API key is a string that lets this page use Google Gemini. It is free, needs no credit card, and takes about two minutes.</p>
+  <ol class="steps">
+    <li>Sign in to Google AI Studio with <b>your own Google account</b>:<br>
+      <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">https://aistudio.google.com/apikey</a> (opens in a new tab)</li>
+    <li>On first use you will see the terms of service. Read them, accept, and continue.</li>
+    <li>Press "<b>Create API key</b>".</li>
+    <li>If you are asked to choose a project, pick "Create API key in new project".</li>
+    <li>A long string of letters and numbers appears. Press "<b>Copy</b>".</li>
+    <li>Come back to this page, paste it into the "Gemini API Key" field, and press "<b>Load model list</b>". When it says "Loaded", you are done.</li>
+  </ol>
+  <h3>Good to know</h3>
+  <ul class="steps">
+    <li><b>Do not give your key to anyone or post it in public.</b> Whoever has it can use up your free quota.</li>
+    <li><b>You do not need to set up payment.</b> Unless you enable billing, you are never charged; when the free quota runs out the key just stops working for a while and then recovers.</li>
+    <li>The key is stored only in this browser on this device. On another phone, computer or browser, paste it again.</li>
+    <li>On the free tier, Google may use conversation content to improve its services. Do not say anything confidential or sensitive.</li>
+    <li>If you think your key has leaked, delete it on the same page and create a new one.</li>
+    <li>Button names may differ slightly after Google updates its site.</li>
+  </ul>
+  </div>
+  <div class="actions">
+    <button id="btnHelpClose" class="primary" type="button" data-t="helpOk">我知道了</button>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+const VERSION = '2026-12-16 v17'; // shown in the settings dialog, to tell which copy a browser has loaded
+const API = 'https://generativelanguage.googleapis.com/v1beta';
+const $ = id => document.getElementById(id);
+
+// ---------- interface language ----------
+// Every text shown by the page: [繁體中文, 日本語, English]. {0} {1} {2} are filled in by t().
+const UI = ['zh', 'ja', 'en'];
+const STR = {
+  title: ['{0}會話練習', '{0}会話練習', '{0} Conversation Practice'],
+  uiLabel: ['選單語言', 'メニューの言語', 'Menu language'],
+  langLabel: ['對話語言', '会話の言語', 'Conversation language'],
+  scenarioLabel: ['情境', '場面', 'Scene'],
+  levelLabel: ['程度', 'レベル', 'Level'],
+  showText: ['顯示字幕', '字幕を表示', 'Show subtitles'],
+  new: ['重新開始', '最初から', 'Restart'],
+  review: ['結束並複習', '終了して復習', 'End & review'],
+  settings: ['設定', '設定', 'Settings'],
+  intro: ['選好語言、情境和程度後按下開始，對方會先開口。', '言語・場面・レベルを選んで開始を押すと、相手が先に話しかけます。',
+    'Choose a language, scene and level, then press Start. Your partner speaks first.'],
+  start: ['開始對話', '会話を始める', 'Start'],
+  micTitle: ['麥克風', 'マイク', 'Microphone'],
+  textPh: ['按麥克風說{0}，或直接打字後按 Enter', 'マイクを押して{0}で話すか、入力して Enter', 'Press the mic and speak {0}, or type and press Enter'],
+  send: ['送出', '送信', 'Send'],
+  // settings
+  keyPh: ['在 Google AI Studio 免費取得', 'Google AI Studio で無料で取得', 'Free from Google AI Studio'],
+  keyHelp: ['如何取得？', '取得方法', 'How to get one'],
+  loadModels: ['讀取模型清單', 'モデル一覧を読み込む', 'Load model list'],
+  keyNote: ['只存在這台電腦這個瀏覽器的 localStorage，只會送到 Google 的 API。',
+    'このブラウザの localStorage にだけ保存され、Google の API にだけ送信されます。',
+    'Stored only in this browser\'s localStorage and sent only to Google\'s API.'],
+  mode: ['對話方式', '会話の方式', 'Conversation mode'],
+  modeLive: ['即時語音：直接用聲音對話(推薦)', 'リアルタイム音声：声でそのまま会話(おすすめ)', 'Live voice: talk directly by voice (recommended)'],
+  modeClassic: ['文字＋語音：一句一句處理', 'テキスト＋音声：一文ずつ処理', 'Text + speech: one sentence at a time'],
+  modeLiveNote: ['需要 Chrome 和麥克風，建議戴耳機。', 'Chrome とマイクが必要です。ヘッドホンの使用をおすすめします。', 'Needs Chrome and a microphone. Headphones recommended.'],
+  modeClassicNote: ['即時語音連不上時的備用方式。', 'リアルタイム音声につながらないときの予備の方式です。', 'A fallback for when live voice cannot connect.'],
+  wait: ['回應等待時間', '返事までの待ち時間', 'Wait before replying'],
+  waitAuto: ['自動(預設)', '自動(標準)', 'Automatic (default)'],
+  wait15: ['稍長：停頓約 1.5 秒後回答', 'やや長め：約 1.5 秒の間で返事', 'Longer: replies after about 1.5 s of silence'],
+  wait25: ['長：停頓約 2.5 秒後回答', '長め：約 2.5 秒の間で返事', 'Long: replies after about 2.5 s of silence'],
+  wait40: ['很長：停頓約 4 秒後回答', 'とても長め：約 4 秒の間で返事', 'Very long: replies after about 4 s of silence'],
+  waitManual: ['手動：說完按麥克風才送出', '手動：話し終えたらマイクを押して送信', 'Manual: press the mic when you have finished'],
+  waitNote: ['還沒說完對方就開口時，選長一點，或選手動。', '話し終わる前に相手が話し始めるときは、長めか手動を選んでください。',
+    'If your partner starts before you have finished, choose a longer wait or Manual.'],
+  waitIgnored: ['這個模型不接受等待時間的設定，這次改用自動。', 'このモデルは待ち時間の設定を受け付けないため、今回は自動で動きます。',
+    'This model does not accept the wait setting; using Automatic this time.'],
+  manualIdle: ['已連線。按麥克風開始說話，說完再按一次送出。', '接続しました。マイクを押して話し、話し終えたらもう一度押して送信します。',
+    'Connected. Press the mic to talk, and press it again when you have finished.'],
+  engine: ['發音', '読み上げ', 'Speech'],
+  engineBrowser: ['瀏覽器語音，想聽的句子再按「Gemini 聲音」(推薦)', 'ブラウザの音声。聞きたい文だけ「Gemini の声」を押す(おすすめ)',
+    'Browser voice; press "Gemini voice" for sentences you want to hear (recommended)'],
+  engineGemini: ['每一句都用 Gemini 聲音(免費額度很快用完)', 'すべての文を Gemini の声で(無料枠がすぐ尽きます)', 'Gemini voice for every sentence (uses up the free quota quickly)'],
+  voice: ['聲音', '声', 'Voice'],
+  female: ['女聲', '女性', 'Female'],
+  male: ['男聲', '男性', 'Male'],
+  voiceFmt: ['{0}({1}・{2})', '{0}({1}・{2})', '{0} ({1}, {2})'],
+  v_Kore: ['堅定沉穩', '落ち着いた声', 'firm'],
+  v_Aoede: ['輕快自然', '軽やか', 'breezy'],
+  v_Leda: ['年輕', '若々しい', 'youthful'],
+  v_Zephyr: ['明亮', '明るい', 'bright'],
+  v_Puck: ['活潑開朗', '元気', 'upbeat'],
+  v_Charon: ['知性清晰', '知的で明瞭', 'informative'],
+  v_Orus: ['堅定沉穩', '落ち着いた声', 'firm'],
+  v_Fenrir: ['熱情有活力', 'エネルギッシュ', 'excitable'],
+  voiceNote: ['按「Gemini 聲音」時使用。', '「Gemini の声」を押したときに使います。', 'Used when you press "Gemini voice".'],
+  rate: ['語速', '話す速さ', 'Speed'],
+  rateNote: ['只影響「再聽一次」；對方說話的速度會依程度自動調整。', '「もう一度聞く」だけに効きます。相手の話す速さはレベルに応じて自動で変わります。',
+    'Only affects "Play again"; your partner\'s speed follows the level.'],
+  custom: ['自訂情境', '自由入力の場面', 'Custom scene'],
+  customPh: ['例：在藥局說明感冒症狀', '例：薬局で風邪の症状を説明する', 'e.g. explaining cold symptoms at a pharmacy'],
+  adv: ['進階：模型(通常不用改)', '詳細：モデル(通常は変更不要)', 'Advanced: models (usually no need to change)'],
+  liveModel: ['即時語音模型', 'リアルタイム音声モデル', 'Live voice model'],
+  chatModel: ['文字模型', 'テキストモデル', 'Text model'],
+  chatNoteLive: ['用來做修正、翻譯和複習。', '添削・翻訳・復習に使います。', 'Used for corrections, translations and the review.'],
+  chatNoteClassic: ['用來產生回覆、修正和複習。', '返答の生成・添削・復習に使います。', 'Used for replies, corrections and the review.'],
+  ttsModel: ['Gemini 聲音模型', 'Gemini 音声モデル', 'Gemini voice model'],
+  advNote: ['模型不能用、忙碌或達到額度上限時，會自動改用清單中的其他模型。',
+    'モデルが使えない・混雑している・上限に達したときは、一覧の他のモデルに自動で切り替わります。',
+    'When a model is unavailable, busy or out of quota, another one from the list is used automatically.'],
+  done: ['完成', '完了', 'Done'],
+  version: ['版本 {0}', 'バージョン {0}', 'Version {0}'],
+  helpTitle: ['如何取得 Gemini API Key', 'Gemini API Key の取得方法', 'How to get a Gemini API key'],
+  helpOk: ['我知道了', 'わかりました', 'Got it'],
+  // requests to Gemini
+  needKey: ['請先在設定填入 Gemini API Key。', '先に設定で Gemini API Key を入力してください。', 'Please enter your Gemini API key in Settings first.'],
+  needKeyFirst: ['請先填入 API Key', '先に API Key を入力してください', 'Enter your API key first'],
+  working: ['處理中…', '処理中…', 'Working…'],
+  waitItem: ['{0}，{1} 秒', '{0}、{1} 秒', '{0}, {1}s'],
+  timeout: ['「{0}」超過 {1} 秒沒有回應。', '「{0}」が {1} 秒たっても応答しません。', '"{0}" did not respond within {1} seconds.'],
+  netErr: ['無法連線到 Google，請確認網路後再試。', 'Google に接続できません。ネットワークを確認してください。', 'Cannot reach Google. Check your network and try again.'],
+  retrying: ['模型忙碌中，自動重試…({0}/{1})', 'モデルが混雑中、自動で再試行…({0}/{1})', 'Model busy, retrying… ({0}/{1})'],
+  backH: ['約 {0} 小時 {1} 分後恢復', '約 {0} 時間 {1} 分後に回復', 'back in about {0} h {1} min'],
+  backM: ['約 {0} 分鐘後恢復', '約 {0} 分後に回復', 'back in about {0} min'],
+  backLater: ['稍後恢復', 'しばらくすると回復', 'back later'],
+  quotaModel: ['「{0}」已達免費額度上限({1})。', '「{0}」は無料枠の上限に達しました({1})。', '"{0}" has reached its free quota ({1}).'],
+  e400: ['請求被拒絕(API Key 或模型設定可能有誤)', 'リクエストが拒否されました(API Key かモデルの設定に誤りがある可能性)', 'Request rejected (the API key or model setting may be wrong)'],
+  e403: ['API Key 無效或沒有權限', 'API Key が無効か、権限がありません', 'The API key is invalid or lacks permission'],
+  e404: ['找不到模型，請到設定按「讀取模型清單」重新選擇', 'モデルが見つかりません。設定で「モデル一覧を読み込む」を押して選び直してください',
+    'Model not found. Press "Load model list" in Settings and choose again'],
+  e429: ['已達免費額度上限，請稍等一下再試', '無料枠の上限に達しました。しばらくしてからお試しください', 'Free quota reached. Please try again later'],
+  e503: ['模型暫時忙碌，請稍後再試', 'モデルが一時的に混雑しています。しばらくしてからお試しください', 'The model is busy. Please try again later'],
+  eCall: ['呼叫失敗', '呼び出しに失敗しました', 'Request failed'],
+  loaded: ['已讀取：即時語音模型 {0} 個、文字模型 {1} 個、Gemini 聲音模型 {2} 個。\n可以從選單挑選；選用的模型不能用或達到上限時，會自動改用其他模型。',
+    '読み込みました：リアルタイム音声モデル {0} 個、テキストモデル {1} 個、Gemini 音声モデル {2} 個。\n一覧から選べます。選んだモデルが使えない、または上限に達したときは、自動で他のモデルに切り替わります。',
+    'Loaded: {0} live voice models, {1} text models, {2} Gemini voice models.\nYou can pick from the lists; if the chosen model is unavailable or out of quota, another one is used automatically.'],
+  swGone: ['「{0}」已不能使用，已自動改用「{1}」。', '「{0}」は使えなくなったため、「{1}」に切り替えました。', '"{0}" is no longer available; switched to "{1}".'],
+  swBusy: ['「{0}」目前忙碌，這一句改由「{1}」回答。', '「{0}」が混雑しているため、この一文は「{1}」が答えます。', '"{0}" is busy; "{1}" answers this one.'],
+  swTimeout: ['「{0}」超過 {2} 秒沒有回應，暫時改由「{1}」回答。', '「{0}」が {2} 秒たっても応答しないため、しばらく「{1}」が答えます。',
+    '"{0}" did not respond within {2} seconds; "{1}" answers for now.'],
+  swQuota: ['「{0}」已達免費額度上限({2})，暫時改用「{1}」。', '「{0}」が無料枠の上限に達したため({2})、しばらく「{1}」を使います。',
+    '"{0}" reached its free quota ({2}); using "{1}" for now.'],
+  swSlow: ['「{0}」回應較慢，暫時由「{1}」先回答。', '「{0}」の応答が遅いため、しばらく「{1}」が先に答えます。', '"{0}" is slow; "{1}" answers for now.'],
+  tooSlow: ['「{0}」剛才回應太慢。', '「{0}」は先ほど応答が遅すぎました。', '"{0}" was too slow just now.'],
+  // conversation
+  thinking: ['思考中…', '考え中…', 'Thinking…'],
+  noReply: ['模型沒有回應內容(可能被安全過濾擋下)，請換個說法再試。', 'モデルから内容が返りませんでした(安全フィルターの可能性)。言い方を変えてお試しください。',
+    'The model returned nothing (possibly a safety filter). Try rephrasing.'],
+  badReply: ['模型回應格式不正確，請再試一次。', 'モデルの応答形式が正しくありません。もう一度お試しください。', 'The model reply was malformed. Please try again.'],
+  natural: ['✓ 說得很自然', '✓ 自然な言い方です', '✓ Sounds natural'],
+  toggleSub: ['點一下顯示／隱藏字幕', 'クリックで字幕の表示/非表示', 'Click to show / hide the subtitle'],
+  again: ['🔊 再聽一次', '🔊 もう一度聞く', '🔊 Play again'],
+  gem: ['✨ Gemini 聲音', '✨ Gemini の声', '✨ Gemini voice'],
+  gemTitle: ['用 Gemini 的自然聲音聽這一句(新的句子會用掉一次額度)', 'この文を Gemini の自然な声で聞く(新しい文は音声の枠を1回使います)',
+    'Hear this sentence in Gemini\'s natural voice (a new sentence uses one speech request)'],
+  reading: ['讀音', '読み', 'Reading'],
+  trans: ['翻譯', '翻訳', 'Translation'],
+  talkMore: ['先多聊幾句再複習吧。', 'もう少し話してから復習しましょう。', 'Talk a little more before reviewing.'],
+  reviewing: ['整理複習重點中…', '復習のまとめを作成中…', 'Preparing your review…'],
+  reviewTitle: ['本次複習', '今回の復習', 'Review'],
+  empty: ['(沒有內容)', '(内容なし)', '(empty)'],
+  rvGood: ['【說得好的地方】', '【よくできた点】', '[What went well]'],
+  rvFix: ['【需要修正的句子】', '【直したい文】', '[Sentences to fix]'],
+  rvWords: ['【值得記住的單字和句型】', '【覚えたい単語と文型】', '[Words and patterns to remember]'],
+  // speech
+  ttsNotBackOne: ['Gemini 聲音的免費額度還沒恢復({0})，這一句使用瀏覽器語音。', 'Gemini 音声の無料枠がまだ回復していません({0})。この文はブラウザの音声で読みます。',
+    'Gemini speech quota is not back yet ({0}); this sentence uses the browser voice.'],
+  ttsNotBackNow: ['Gemini 聲音的免費額度還沒恢復({0})，目前使用瀏覽器語音。', 'Gemini 音声の無料枠がまだ回復していません({0})。しばらくブラウザの音声を使います。',
+    'Gemini speech quota is not back yet ({0}); using the browser voice for now.'],
+  makingAudio: ['產生語音中…', '音声を生成中…', 'Generating speech…'],
+  autoplay: ['瀏覽器擋下了自動播放，請按「🔊 再聽一次」。', 'ブラウザが自動再生を止めました。「🔊 もう一度聞く」を押してください。', 'The browser blocked autoplay. Press "🔊 Play again".'],
+  ttsAllOut: ['所有 Gemini 聲音模型的免費額度都用完了({0})，在那之前改用瀏覽器語音。', 'すべての Gemini 音声モデルの無料枠を使い切りました({0})。それまではブラウザの音声を使います。',
+    'All Gemini voice models are out of free quota ({0}); using the browser voice until then.'],
+  ttsFail: ['Gemini 聲音無法使用，這句改用瀏覽器語音。', 'Gemini 音声が使えないため、この文はブラウザの音声で読みます。', 'Gemini speech is unavailable; this sentence uses the browser voice.'],
+  ttsNoAudio: ['沒有收到語音資料。', '音声が返されませんでした。', 'No audio was returned.'],
+  noSynth: ['這個瀏覽器不支援語音合成。', 'このブラウザは音声合成に対応していません。', 'This browser does not support speech synthesis.'],
+  // live voice
+  connecting: ['連線中…', '接続中…', 'Connecting…'],
+  paused: ['已暫停。按麥克風或送出文字就會繼續。', '一時停止中です。マイクを押すか文字を送ると再開します。', 'Paused. Press the mic or send text to continue.'],
+  micOff: ['麥克風已關閉。可以打字，或按麥克風繼續說話。', 'マイクはオフです。文字で入力するか、マイクを押して話を続けてください。', 'Mic is off. Type, or press the mic to keep talking.'],
+  connected: ['已連線，請直接說話。按麥克風可以暫停收音。', '接続しました。そのまま話してください。マイクを押すと一時停止します。', 'Connected. Just speak. Press the mic to pause listening.'],
+  noLive: ['這個瀏覽器不支援即時語音。請改用 Chrome，或到設定把對話方式改成「文字＋語音」。',
+    'このブラウザはリアルタイム音声に対応していません。Chrome を使うか、設定で会話の方式を「テキスト＋音声」に変えてください。',
+    'This browser does not support live voice. Use Chrome, or switch the conversation mode to "Text + speech" in Settings.'],
+  code: ['代碼 {0}', 'コード {0}', 'code {0}'],
+  liveNext: ['「{0}」連不上({1})，改試下一個模型。', '「{0}」に接続できません({1})。次のモデルを試します。', 'Cannot connect to "{0}" ({1}); trying the next model.'],
+  liveFail: ['即時語音連線失敗({0})。\n請確認 API Key 和網路；也可以到設定把對話方式改成「文字＋語音」。',
+    'リアルタイム音声に接続できませんでした({0})。\nAPI Key とネットワークを確認してください。設定で会話の方式を「テキスト＋音声」に変えることもできます。',
+    'Live voice could not connect ({0}).\nCheck your API key and network; you can also switch the conversation mode to "Text + speech" in Settings.'],
+  liveDrop: ['連線中斷({0})。按麥克風可以重新連線。', '接続が切れました({0})。マイクを押すと再接続します。', 'Connection lost ({0}). Press the mic to reconnect.'],
+  noSub: ['(這一句沒有字幕)', '(この文には字幕がありません)', '(no subtitle for this one)'],
+  notesFail: ['修正和翻譯暫時無法取得(對話本身不受影響)。', '添削と翻訳を一時的に取得できません(会話には影響しません)。',
+    'Corrections and translations are temporarily unavailable (the conversation itself is not affected).'],
+  micDenied: ['麥克風權限被拒絕。請在瀏覽器網址列允許使用麥克風；在那之前可以用打字對話。',
+    'マイクの使用が拒否されました。ブラウザのアドレスバーで許可してください。それまでは文字で会話できます。',
+    'Microphone access was denied. Allow it in the browser\'s address bar; until then you can type.'],
+  micErr: ['無法使用麥克風：{0}', 'マイクを使えません：{0}', 'Cannot use the microphone: {0}'],
+  // speech recognition (text + speech mode)
+  noSR: ['這個瀏覽器不支援語音辨識，請改用 Chrome，或直接打字。', 'このブラウザは音声認識に対応していません。Chrome を使うか、文字で入力してください。',
+    'This browser does not support speech recognition. Use Chrome, or type.'],
+  srDenied: ['麥克風權限被拒絕，請在瀏覽器網址列允許使用麥克風。', 'マイクの使用が拒否されました。ブラウザのアドレスバーで許可してください。',
+    'Microphone access was denied. Allow it in the browser\'s address bar.'],
+  srService: ['這個瀏覽器無法使用語音辨識服務，請改用 Chrome。', 'このブラウザでは音声認識サービスを使えません。Chrome をお使いください。',
+    'Speech recognition is not available in this browser. Please use Chrome.'],
+  srNetwork: ['語音辨識需要網路連線(或這個瀏覽器不支援)，請改用 Chrome 或直接打字。',
+    '音声認識にはネットワーク接続が必要です(またはこのブラウザが非対応です)。Chrome を使うか、文字で入力してください。',
+    'Speech recognition needs a network connection (or this browser does not support it). Use Chrome, or type.'],
+  srNoMic: ['找不到麥克風。', 'マイクが見つかりません。', 'No microphone found.'],
+  listening: ['聆聽中… 說完後再按一次麥克風送出', '聞き取り中… 話し終えたらもう一度マイクを押して送信', 'Listening… press the mic again to send'],
+};
+const uiIdx = () => Math.max(0, UI.indexOf($('ui').value));
+const t = (key, ...args) => (STR[key]?.[uiIdx()] ?? STR[key]?.[0] ?? key).replace(/\{(\d)\}/g, (_, i) => args[i] ?? '');
+// The interface language is taken as the learner's own language: translations and explanations
+// are written in it, and the models are told so. (en / ja: how to say it inside a prompt.)
+const NATIVE = {
+  zh: { en: 'Traditional Chinese (Taiwan)', ja: '繁体字中国語(台湾)', learnerEn: 'a Traditional Chinese speaker from Taiwan', learnerJa: '台湾の繁体字中国語話者' },
+  ja: { en: 'Japanese', ja: '日本語', learnerEn: 'a native Japanese speaker', learnerJa: '日本語話者' },
+  en: { en: 'English', ja: '英語', learnerEn: 'a native English speaker', learnerJa: '英語話者' },
+};
+const native = () => NATIVE[UI[uiIdx()]];
+// Practising one's own interface language: a translation of the reply would say the same thing.
+const sameLang = () => UI[uiIdx()] === $('lang').value;
+
+// [id, label, scene for Japanese, scene for English]
+const SCENARIOS = [
+  ['free', ['自由聊天', 'フリートーク', 'Free talk'],'友達同士の気軽な雑談。相手は同年代の日本人の友人。',
+    'Casual chat between friends. You are a friend of about the same age.'],
+  ['intro', ['初次見面・自我介紹', '初対面・自己紹介', 'First meeting'],'初対面の人との自己紹介。相手は交流会で出会った日本人。',
+    'Meeting someone for the first time at a social event and introducing yourselves.'],
+  ['restaurant', ['餐廳點餐', 'レストランで注文', 'At a restaurant'],'レストランでの注文。相手は店員。',
+    'Ordering at a restaurant. You are the server.'],
+  ['shopping', ['購物・便利商店', '買い物・コンビニ', 'Shopping'],'店での買い物。相手は店員。',
+    'Shopping in a store. You are the shop assistant.'],
+  ['travel', ['問路・搭車', '道案内・乗り換え', 'Directions & transport'],'駅や街で道や乗り換えを尋ねる。相手は駅員または通行人。',
+    'Asking for directions or help with public transport. You are a station attendant or a passer-by.'],
+  ['hotel', ['飯店入住', 'ホテルのチェックイン', 'Hotel check-in'],'ホテルのチェックイン。相手はフロント係。',
+    'Checking in at a hotel. You are the front desk clerk.'],
+  ['phone', ['電話預約', '電話で予約', 'Booking by phone'],'電話で美容院やレストランを予約する。相手は店のスタッフ。',
+    'Making a reservation by phone at a restaurant or hair salon. You are the staff member.'],
+  ['meeting', ['商務會議', 'ビジネス会議', 'Business meeting'],'社内の打ち合わせ。相手は日本人の同僚。丁寧なビジネス日本語。',
+    'An internal work meeting. You are a colleague. Use polite business English.'],
+  ['interview', ['工作面試', '就職面接', 'Job interview'],'日本企業の採用面接。相手は面接官。',
+    'A job interview at an international company. You are the interviewer.'],
+  ['custom', ['自訂', '自由入力', 'Custom'], '', ''],
+];
+// levels: [value, label, instruction for the model]
+const LANGS = {
+  ja: {
+    name: ['日文', '日本語', 'Japanese'], prefix: ['', '', ''], stt: 'ja-JP', levelKey: 'level', scene: 2, voices: /Google|Kyoko|Enhanced|Premium|拡張|プレミアム/i,
+    kick: '(会話を始めてください。あなたから最初の一言をどうぞ。)',
+    who: ['学習者', '相手'],
+    levels: [
+      ['N5', 'N5','JLPT N5。ごく基本的な語彙と「です・ます」の短い文だけを使い、ゆっくり簡単に話す。'],
+      ['N4', 'N4','JLPT N4。基本的な日常語彙と簡単な文型を使う。'],
+      ['N3', 'N3','JLPT N3。日常会話で自然な表現を使うが、難しい語彙は避ける。'],
+      ['N2', 'N2','JLPT N2。自然な速さと幅広い語彙で話す。'],
+      ['N1', 'N1','JLPT N1。母語話者同士と同じ水準で、慣用句や高度な表現も使う。'],
+    ],
+  },
+  en: {
+    name: ['英文', '英語', 'English'], prefix: ['多益 ', 'TOEIC ', 'TOEIC '], stt: 'en-US', levelKey: 'levelEn', scene: 3, voices: /Google US|Samantha|Enhanced|Premium/i,
+    kick: '(Please start the conversation with your first line.)',
+    who: ['Learner', 'Partner'],
+    levels: [
+      ['T1', '10–215','TOEIC 10–215 (beginner). Use only very basic words and very short, simple sentences.'],
+      ['T2', '220–465','TOEIC 220–465 (elementary). Use common everyday vocabulary and simple sentence patterns.'],
+      ['T3', '470–725','TOEIC 470–725 (intermediate). Use natural everyday expressions but avoid difficult vocabulary and idioms.'],
+      ['T4', '730–855','TOEIC 730–855 (upper intermediate). Speak naturally with a wide vocabulary, including common business expressions.'],
+      ['T5', '860–990','TOEIC 860–990 (advanced). Speak as you would with a native speaker, including idioms and nuanced expressions.'],
+    ],
+  },
+};
+const L = () => LANGS[$('lang').value];
+// The five steps of either scale, in each interface language.
+const LEVEL_NAMES = [
+  ['入門', '入門', 'Beginner'], ['初級', '初級', 'Elementary'], ['中級', '中級', 'Intermediate'],
+  ['中高級', '中上級', 'Upper intermediate'], ['高級', '上級', 'Advanced'],
+];
+// "N4 初級", "多益 470–725 中級", "TOEIC 470–725 Intermediate", ...
+const levelLabel = (l, i) => `${l.prefix[uiIdx()]}${l.levels[i][1]} ${LEVEL_NAMES[i][uiIdx()]}`;
+// Used until the real list has been read from the API ("讀取模型清單").
+const LIVE_DEFAULT = ['gemini-4-live', 'gemini-3.8-live', 'gemini-3.1-flash-live-preview'];
+const LIVE_URL = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+const DEFAULTS = {
+  // first visit: follow the browser's language
+  ui: /^ja/i.test(navigator.language) ? 'ja' : /^zh/i.test(navigator.language) ? 'zh' : 'en',
+  lang: 'ja', levelEn: 'T3', mode: 'live', liveModel: LIVE_DEFAULT[0],
+  apiKey: '', chatModel: 'gemini-3.5-flash-lite', ttsModel: 'gemini-2.5-flash-preview-tts',
+  turnWait: 'auto', engine: 'browser', voice: 'Kore', rate: '0.9', level: 'N4', scenario: 'free', showText: '1', custom: '',
+};
+const cfg = k => localStorage.getItem('nk.' + k) ?? DEFAULTS[k];
+const setCfg = (k, v) => localStorage.setItem('nk.' + k, v);
+
+// ---------- state ----------
+let history = [];      // Gemini contents
+let busy = false;
+let started = false;
+let player = null;     // current <audio>
+let ttsNoted = false;  // the "Gemini TTS quota is used up" notice is shown once per page load
+const noted = new Set(); // quota fallbacks already announced ("A -> B")
+let quiet = 0;         // >0 while a background request runs that must not touch the status line
+// Live API session. state: off | connecting | on | paused (closed for inactivity, resumable)
+const live = {
+  state: 'off', ws: null, model: null, handle: null, lean: 0, tried: [], retries: 0, timer: 0,
+  kicked: false, everOn: false, muted: false, hold: false, renew: false, pendingText: null,
+  manual: false, talking: false,   // manual turns: the mic button marks where the learner starts and stops
+  micStream: null, micCtx: null, micProc: null, outCtx: null, nextTime: 0, sources: new Set(),
+  curUser: null, nextUser: null, curBot: null, lines: [],
+};
+
+// ---------- UI init ----------
+$('ui').value = cfg('ui');
+if (!UI.includes($('ui').value)) $('ui').value = 'zh';
+for (const [v, label] of SCENARIOS) $('scenario').add(new Option(label[uiIdx()], v));
+{
+  const m = cachedModels() || { chatModel: [], ttsModel: [], liveModel: LIVE_DEFAULT };
+  // One-time move from Flash (about 20 free requests a day) to Flash-Lite (about 500).
+  if (!localStorage.getItem('nk.liteMoved')) {
+    localStorage.setItem('nk.liteMoved', '1');
+    const cur = localStorage.getItem('nk.chatModel');
+    if (cur && /flash/i.test(cur) && !/lite/i.test(cur)) {
+      setCfg('chatModel', m.chatModel.find(n => /flash-lite/i.test(n)) || DEFAULTS.chatModel);
+    }
+  }
+  fillSelect('chatModel', m.chatModel); fillSelect('ttsModel', m.ttsModel); fillSelect('liveModel', m.liveModel);
+}
+for (const k of ['lang', 'scenario', 'apiKey', 'mode', 'turnWait', 'liveModel', 'chatModel', 'ttsModel', 'engine', 'voice', 'rate', 'custom']) {
+  $(k).value = cfg(k);
+  $(k).addEventListener('change', () => { setCfg(k, $(k).value.trim()); if (k === 'rate') showRate(); });
+}
+if (!LANGS[$('lang').value]) $('lang').value = 'ja';
+// The level list, its saved value, the title and the input hint all follow the practice language.
+function applyLang() {
+  const l = L();
+  $('level').replaceChildren(...l.levels.map(([v], i) => new Option(levelLabel(l, i), v)));
+  $('level').value = cfg(l.levelKey);
+  if ($('level').selectedIndex < 0) $('level').selectedIndex = 0;
+  const title = t('title', l.name[uiIdx()]);
+  document.querySelector('h1').textContent = title;
+  document.title = title;
+  $('text').placeholder = t('textPh', l.name[uiIdx()]);
+  $('text').lang = $('lang').value;
+}
+// Puts every text of the page into the chosen interface language. Elements name their text with
+// data-t (content), data-tp (placeholder), data-tl (group label), data-ta (aria-label), data-tt (title).
+// Messages already in the conversation keep the language they were written in.
+function applyUi() {
+  const u = UI[uiIdx()], i = uiIdx();
+  document.documentElement.lang = { zh: 'zh-Hant', ja: 'ja', en: 'en' }[u];
+  document.body.dataset.ui = u;
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
+  for (const e of document.querySelectorAll('[data-tp]')) e.placeholder = t(e.dataset.tp);
+  for (const e of document.querySelectorAll('[data-tl]')) e.label = t(e.dataset.tl);
+  for (const e of document.querySelectorAll('[data-ta]')) e.setAttribute('aria-label', t(e.dataset.ta));
+  for (const e of document.querySelectorAll('[data-tt]')) e.title = t(e.dataset.tt);
+  const scene = $('scenario').value;
+  $('scenario').replaceChildren(...SCENARIOS.map(s => new Option(s[1][i], s[0])));
+  $('scenario').value = scene;
+  for (const o of $('lang').options) o.textContent = LANGS[o.value].name[i];
+  for (const o of $('voice').options) o.textContent = t('voiceFmt', o.value, t(o.parentElement.dataset.tl), t('v_' + o.value));
+  $('ver').textContent = t('version', VERSION);
+  applyLang();
+  if (live.state !== 'off') liveStatus();
+}
+applyUi();
+$('ui').addEventListener('change', () => { setCfg('ui', $('ui').value); applyUi(); });
+$('level').addEventListener('change', () => setCfg(L().levelKey, $('level').value));
+// A conversation cannot continue in another language, so switching starts over.
+$('lang').addEventListener('change', () => { applyLang(); reset(); showEmpty(); });
+// Neither can the way of talking, the Live model or the voice change in the middle of one.
+const isLive = () => $('mode').value === 'live';
+// The settings dialog hides what the current choices do not use (see the CSS).
+const applyMode = () => { document.body.dataset.mode = $('mode').value; };
+$('mode').addEventListener('change', applyMode); applyMode();
+const applyScenario = () => { document.body.dataset.scenario = $('scenario').value; };
+$('scenario').addEventListener('change', () => {
+  applyScenario();
+  // "自訂" needs its text, which lives in the settings: open them on the field
+  if ($('scenario').value === 'custom' && !cfg('custom')) { $('dlg').showModal(); $('custom').focus(); }
+});
+applyScenario();
+for (const k of ['mode', 'liveModel', 'voice', 'turnWait']) {
+  $(k).addEventListener('change', () => { if (k === 'mode' || live.state !== 'off') { reset(); showEmpty(); } });
+}
+$('showText').checked = cfg('showText') === '1';
+$('showText').addEventListener('change', () => {
+  setCfg('showText', $('showText').checked ? '1' : '0');
+  document.querySelectorAll('.msg.bot .jp').forEach(e => e.classList.toggle('hidden', !$('showText').checked));
+});
+const showRate = () => { $('rateVal').textContent = Number($('rate').value).toFixed(2) + '×'; };
+$('rate').addEventListener('input', showRate); showRate();
+
+$('btnSettings').onclick = () => $('dlg').showModal();
+$('btnClose').onclick = () => $('dlg').close();
+$('btnKeyHelp').onclick = () => $('help').showModal();
+$('btnHelpClose').onclick = () => $('help').close();
+// The per-reply "Gemini 聲音" button is only useful when Gemini is not already reading everything.
+const applyEngine = () => document.body.classList.toggle('all-gemini', $('engine').value === 'gemini');
+$('engine').addEventListener('change', applyEngine); applyEngine();
+$('btnStart').onclick = start;
+$('btnNew').onclick = () => { reset(); start(); };
+$('btnSummary').onclick = summarize;
+$('send').onclick = () => sendUser($('text').value);
+$('text').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendUser($('text').value); }
+});
+$('btnModels').onclick = loadModels;
+
+function status(t) { $('status').textContent = t || ''; }
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function add(node) {
+  $('empty')?.remove();
+  $('log').append(node);
+  $('main').scrollTop = $('main').scrollHeight;
+  return node;
+}
+// A notice shown before any conversation exists must not take the start button away.
+function sys(text, kind = 'info') {
+  const node = el('div', 'sys ' + kind, text);
+  const empty = $('empty');
+  if (!empty) return add(node);
+  $('log').insertBefore(node, empty);
+  return node;
+}
+function setBusy(b) {
+  busy = b;
+  $('send').disabled = b; $('btnSummary').disabled = b;
+}
+
+// ---------- Gemini ----------
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// retries: how many times to try again when Google answers 503 (model overloaded).
+// timeoutMs: a request that has not answered by then is aborted and reported as status 504,
+// so a stalled model can never leave the page waiting forever.
+// signal: lets the caller drop this request (another model answered first); the call then
+// rejects with an error marked `cancelled`.
+const inflight = new Map(); // model -> start time of the request being waited on
+function cancelled() { const e = new Error('cancelled'); e.cancelled = true; return e; }
+async function gemini(model, body, retries = 0, timeoutMs = 20000, signal) {
+  const key = cfg('apiKey');
+  if (!key) { $('dlg').showModal(); throw new Error(t('needKey')); }
+  const label = $('status').textContent.replace(/\s*\(.*$/, '') || t('working');
+  for (let attempt = 0; ; attempt++) {
+    if (signal?.aborted) throw cancelled();
+    const ctl = new AbortController();
+    const drop = () => ctl.abort();
+    signal?.addEventListener('abort', drop);
+    inflight.set(model, Date.now());
+    // show which model(s) are being waited on, and for how long
+    const tick = setInterval(() => { if (!quiet) status(`${label} (${[...inflight]
+      .map(([m, since]) => t('waitItem', m, Math.round((Date.now() - since) / 1000))).join(' | ')})`); }, 1000);
+    const timer = setTimeout(() => ctl.abort(), timeoutMs);
+    let res, data;
+    try {
+      res = await fetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify(body),
+        signal: ctl.signal,
+      });
+      data = await res.json().catch(e => { if (e.name === 'AbortError') throw e; return {}; });
+    } catch (err) {
+      if (signal?.aborted) throw cancelled();
+      const timedOut = err.name === 'AbortError';
+      const e = new Error(timedOut
+        ? t('timeout', model, Math.round(timeoutMs / 1000))
+        : `${t('netErr')}\n${err.message}`);
+      if (timedOut) e.status = 504;
+      throw e;
+    } finally {
+      clearInterval(tick); clearTimeout(timer);
+      inflight.delete(model);
+      signal?.removeEventListener('abort', drop);
+    }
+    if (signal?.aborted) throw cancelled();
+    if (res.ok) return data;
+    if (res.status === 503 && attempt < retries) {
+      if (!quiet) status(t('retrying', attempt + 1, retries));
+      await sleep([1000, 2500][attempt] || 2500);
+      continue;
+    }
+    const e = new Error(explain(res.status, data.error?.message));
+    e.status = res.status;
+    e.raw = data.error?.message || '';
+    throw e;
+  }
+}
+// A model that answered 429 is left alone until the time Google says its quota comes back
+// ("Please retry in 3h8m23.0s"). Kept in localStorage so a reload does not spend calls on it.
+const isBlocked = m => Number(localStorage.getItem('nk.block.' + m)) > Date.now();
+function block(model, e) {
+  const r = /retry in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)s/i.exec(e.raw || '');
+  const ms = r ? ((+r[1] || 0) * 3600 + (+r[2] || 0) * 60 + +r[3]) * 1000 + 1000 : 60000;
+  localStorage.setItem('nk.block.' + model, String(Date.now() + ms));
+}
+function waitText(model) {
+  const min = Math.ceil((Number(localStorage.getItem('nk.block.' + model)) - Date.now()) / 60000);
+  if (min <= 0) return '';
+  return min >= 60 ? t('backH', Math.floor(min / 60), min % 60) : t('backM', min);
+}
+function quotaError(model) {
+  const e = new Error(t('quotaModel', model, waitText(model) || t('backLater')));
+  e.status = 429;
+  return e;
+}
+// Conversation replies need little reasoning, so ask for the lowest thinking level the model
+// accepts. Which levels exist differs per model ("minimal" is refused by some), and a refused
+// level comes back as 400, so step down the list and remember what worked for that model.
+const THINK = ['minimal', 'low', 'none'];
+async function chatCall(model, body, retries = 2, timeoutMs = 20000, signal) {
+  const saved = localStorage.getItem('nk.think.' + model);
+  const guess = saved || (/gemini-4|gemini-3\.8/.test(model) ? 'low' : 'minimal');
+  let last;
+  for (const lv of THINK.slice(Math.max(0, THINK.indexOf(guess)))) {
+    const b = lv === 'none' ? body
+      : { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingLevel: lv } } };
+    try {
+      const data = await gemini(model, b, retries, timeoutMs, signal);
+      if (saved !== lv) localStorage.setItem('nk.think.' + model, lv);
+      return data;
+    } catch (e) {
+      if (e.status !== 400) throw e;
+      last = e;
+    }
+  }
+  throw last;
+}
+function explain(code, msg) {
+  const hint = {
+    400: t('e400'), 403: t('e403'), 404: t('e404'), 429: t('e429'), 503: t('e503'),
+  }[code] || t('eCall');
+  return `${hint}(HTTP ${code})${msg ? '\n' + msg : ''}`;
+}
+function textOf(data) {
+  return (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+}
+
+// Flash-Lite first, then Flash, then the rest; newest generation first inside each group.
+// On the free tier Flash-Lite allows about 500 requests a day, Flash only about 20.
+function rank(n) {
+  const ver = Number(/gemini-(\d+(?:\.\d+)?)/i.exec(n)?.[1]) || 0;
+  const tier = /flash/i.test(n) ? (/lite/i.test(n) ? 3 : 2) : 1;
+  return tier * 10000 + ver * 100 + (/preview|exp/i.test(n) ? 0 : 1);
+}
+function cachedModels() {
+  try {
+    const m = JSON.parse(localStorage.getItem('nk.models'));
+    if (Array.isArray(m?.chatModel) && Array.isArray(m?.ttsModel)) {
+      if (!Array.isArray(m.liveModel) || !m.liveModel.length) m.liveModel = LIVE_DEFAULT;
+      return m;
+    }
+  } catch {}
+  return null;
+}
+async function modelList() { return cachedModels() || await listModels(); }
+// The select always offers the saved choice, even when it is not in the list (yet).
+function fillSelect(kind, names) {
+  const cur = cfg(kind);
+  const all = names.includes(cur) ? names : [cur, ...names];
+  $(kind).replaceChildren(...all.map(n => new Option(n, n)));
+  $(kind).value = cur;
+}
+async function listModels() {
+  const res = await fetch(`${API}/models?pageSize=1000`, { headers: { 'x-goog-api-key': cfg('apiKey') } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(explain(res.status, data.error?.message));
+  const supports = method => (data.models || [])
+    .filter(m => (m.supportedGenerationMethods || []).includes(method))
+    .map(m => m.name.replace(/^models\//, ''));
+  const names = supports('generateContent').sort((a, b) => rank(b) - rank(a));
+  const ttsModel = names.filter(n => /tts/i.test(n));
+  const chatModel = names.filter(n => /^gemini/i.test(n) && !/tts|image|banana|live|audio|embed|robotics|computer/i.test(n));
+  // conversational Live models only: not the translate / transcribe ones
+  const ver = n => Number(/gemini-(\d+(?:\.\d+)?)/i.exec(n)?.[1]) || 0;
+  let liveModel = supports('bidiGenerateContent').filter(n => !/translat|transcrib/i.test(n)).sort((a, b) => ver(b) - ver(a));
+  if (!liveModel.length) liveModel = LIVE_DEFAULT;
+  localStorage.setItem('nk.models', JSON.stringify({ chatModel, ttsModel, liveModel }));
+  fillSelect('chatModel', chatModel); fillSelect('ttsModel', ttsModel); fillSelect('liveModel', liveModel);
+  return { chatModel, ttsModel, liveModel };
+}
+async function loadModels() {
+  const key = $('apiKey').value.trim();
+  if (!key) { alert(t('needKeyFirst')); return; }
+  setCfg('apiKey', key);
+  $('btnModels').disabled = true;
+  try {
+    const m = await listModels();
+    // keep the user's choice when it is still offered; otherwise take the first of the list
+    for (const kind of ['chatModel', 'ttsModel', 'liveModel']) {
+      if (m[kind].length && !m[kind].includes(cfg(kind))) { setCfg(kind, m[kind][0]); fillSelect(kind, m[kind]); }
+    }
+    alert(t('loaded', m.liveModel.length, m.chatModel.length, m.ttsModel.length));
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    $('btnModels').disabled = false;
+  }
+}
+// Call the configured model; if it is gone (404), walk the live model list, newest first,
+// and remember the first one that answers. The list still contains models that are
+// closed to new users, so a listed name is not proof that it works.
+// A chat model that stays overloaded (503) after its retries is replaced for that one reply
+// only; the saved choice is kept. Speech is not: speak() falls back to the browser voice.
+//
+// Hedging (chat replies only): when the model in use has not answered after a short wait, the
+// same question also goes to the next model and whichever answers first is used; the other
+// request is dropped. At most two requests run at once. It costs one extra chat request each
+// time it triggers, which is why speech (scarce quota) and the review never hedge.
+const slowUntil = {}; // chat models that were too slow are skipped for two minutes
+const latency = {};   // model -> its last few answer times, to judge what "slow" means for it
+function hedgeDelay(model) {
+  const l = [...(latency[model] || [])].sort((a, b) => a - b);
+  if (!l.length) return 6000;
+  return Math.min(10000, Math.max(4000, l[l.length >> 1] * 1.5 + 1500));
+}
+function geminiAuto(kind, body, timeoutMs, hedge) {
+  const chat = kind === 'chatModel';
+  const limit = timeoutMs || (chat ? 20000 : 30000);
+  const hedging = hedge ?? chat;
+  const tried = cfg(kind);
+  const run = (m, retries, signal) => chat ? chatCall(m, body, retries, limit, signal) : gemini(m, body, retries, limit, signal);
+  return new Promise((resolve, reject) => {
+    const active = new Map(); // model -> AbortController
+    let settled = false, why = null, last = null, alts = null, started = 0, timer = null;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      for (const c of active.values()) c.abort();
+      fn(value);
+    };
+    // 404: the model is gone, so the replacement is saved. Everything else is temporary and the
+    // saved choice is kept.
+    const announce = n => {
+      if (why === 404) {
+        setCfg(kind, n); $(kind).value = n;
+        sys(t('swGone', tried, n));
+        return;
+      }
+      if (why === 503) { sys(t('swBusy', tried, n)); return; }
+      const key = (why === 504 || why === 429 ? why : 'slow') + tried + n;
+      if (noted.has(key)) return;
+      noted.add(key);
+      if (why === 504) sys(t('swTimeout', tried, n, Math.round(limit / 1000)));
+      else if (why === 429) sys(t('swQuota', tried, n, waitText(tried) || t('backLater')));
+      else sys(t('swSlow', tried, n));
+    };
+    const nextAlt = async () => {
+      if (!alts) {
+        let listed;
+        try { listed = why === 404 ? await listModels() : await modelList(); } catch { listed = { [kind]: [] }; }
+        const ok = listed[kind].filter(n => n !== tried && !isBlocked(n) && !(slowUntil[n] > Date.now()));
+        alts = alts || (why === 404 ? ok.slice(0, 8) : ok.filter(n => !chat || /flash/i.test(n)).slice(0, 4));
+      }
+      return alts.shift();
+    };
+    const advance = async () => {
+      if (settled) return;
+      const n = await nextAlt();
+      if (settled) return;
+      if (n) launch(n, false);
+      else if (!active.size) finish(reject, last);
+    };
+    const launch = (m, primary) => {
+      const ctl = new AbortController();
+      const t0 = Date.now();
+      active.set(m, ctl); started++;
+      run(m, primary ? (chat ? 2 : 1) : 0, ctl.signal).then(data => {
+        active.delete(m);
+        if (settled) return;
+        latency[m] = [...(latency[m] || []), Date.now() - t0].slice(-5);
+        if (!primary) {
+          // the model in use lost the race: leave it alone for a while instead of waiting on it again
+          if (why === null && m !== tried) slowUntil[tried] = Date.now() + 120000;
+          announce(m);
+        }
+        finish(resolve, data);
+      }, e => {
+        active.delete(m);
+        if (settled || e.cancelled) return;
+        if (e.status === 429) block(m, e);
+        if (e.status === 504) slowUntil[m] = Date.now() + 120000;
+        const movable = primary
+          ? e.status === 404 || e.status === 429 || (chat && (e.status === 503 || e.status === 504))
+          : [400, 404, 429, 503, 504].includes(e.status);
+        if (!movable) { finish(reject, e); return; }
+        if (primary) why = e.status;
+        last = e;
+        advance();
+      });
+      if (hedging) {
+        clearTimeout(timer);
+        timer = setTimeout(() => { if (!settled && active.size === 1 && started < 4) advance(); }, hedgeDelay(m));
+      }
+    };
+    if (isBlocked(tried)) {
+      last = quotaError(tried); why = 429;   // quota not back yet: do not spend a call on it
+      advance();
+    } else if (slowUntil[tried] > Date.now()) {
+      last = new Error(t('tooSlow', tried)); why = 'slow';
+      advance();
+    } else {
+      launch(tried, true);
+    }
+  });
+}
+// True while at least one Gemini TTS model still has quota.
+function ttsUsable() {
+  const names = new Set([cfg('ttsModel'), ...(cachedModels()?.ttsModel || [])]);
+  return [...names].some(n => !isBlocked(n));
+}
+
+// ---------- conversation ----------
+function levelOf() {
+  return L().levels.find(x => x[0] === $('level').value) || L().levels[0];
+}
+function systemPrompt() {
+  const s = SCENARIOS.find(x => x[0] === $('scenario').value);
+  if ($('lang').value === 'en') {
+    const scene = s[0] === 'custom' ? (cfg('custom') || 'free small talk') : s[3];
+    return `You are an English conversation partner. The learner is ${native().learnerEn}.
+Scene: ${scene}
+Level: ${levelOf()[2]}
+
+Rules:
+- Stay in character for the scene and reply only in natural spoken English. Keep each reply to 1-3 sentences and add a question or a prompt so the conversation continues.
+- Never put teacher-style explanations in reply; they belong in correction.
+- The learner's words come from speech recognition, so ignore punctuation, capitalization and homophone mistakes.
+- JSON fields:
+  reply: the English reply that will be read aloud. No emoji and no symbols.
+${sameLang() ? '' : `  translation: ${native().en} translation of reply.\n`}  correction.needed: true if the learner's last utterance has a grammar or vocabulary mistake or sounds unnatural. false at the start of the conversation.
+  correction.corrected: when needed is true, a more natural English version of what the learner said.
+  correction.explanation: when needed is true, a short explanation in ${native().en} (1-2 sentences).`;
+  }
+  const scene = s[0] === 'custom' ? (cfg('custom') || '自由な雑談') : s[2];
+  return `あなたは日本語会話の練習相手です。学習者は${native().learnerJa}です。
+場面: ${scene}
+レベル: ${levelOf()[2]}
+
+ルール:
+- 場面の役になりきり、自然な話し言葉の日本語だけで返答する。返答は1〜3文と短くし、会話が続くように質問や話題を添える。
+- 先生のような解説は reply に入れない。解説は correction に入れる。
+- 学習者の発言は音声認識の結果なので、句読点・漢字変換・同音異義語の誤りは無視する。
+- JSON の各項目:
+  reply: 音声で読み上げる日本語の返答。記号や絵文字、ふりがなの括弧は入れない。
+  reading: reply 全文のひらがな読み。
+${sameLang() ? '' : `  translation: reply の${native().ja}訳。\n`}  correction.needed: 学習者の直前の発言に文法・語彙・敬語の誤りや不自然さがあれば true。会話開始時は false。
+  correction.corrected: needed が true のとき、より自然な日本語の言い方。
+  correction.explanation: needed が true のとき、${native().ja}での短い説明(1〜2文)。`;
+}
+// Only Japanese needs a reading line. withReply: the model writes the reply itself (classic way);
+// without it the reply already exists (Live) and only the notes about it are asked for.
+function schema(withReply = true) {
+  const ja = $('lang').value === 'ja';
+  return {
+    type: 'OBJECT',
+    properties: {
+      ...(withReply ? { reply: { type: 'STRING' } } : {}),
+      ...(ja ? { reading: { type: 'STRING' } } : {}),
+      ...(sameLang() ? {} : { translation: { type: 'STRING' } }),
+      correction: {
+        type: 'OBJECT',
+        properties: { needed: { type: 'BOOLEAN' }, corrected: { type: 'STRING' }, explanation: { type: 'STRING' } },
+        required: ['needed'],
+      },
+    },
+    required: [...(withReply ? ['reply'] : []), ...(ja ? ['reading'] : []), ...(sameLang() ? [] : ['translation']), 'correction'],
+  };
+}
+
+function reset() {
+  stopAudio(); stopMic(); liveStop();
+  history = []; started = false;
+  $('log').replaceChildren();
+  $('text').value = '';
+  status('');
+}
+function showEmpty() {
+  const d = el('div', 'empty');
+  d.id = 'empty';
+  const icon = el('div', null, '🗣️');
+  icon.style.fontSize = '40px';
+  const b = el('button', 'primary', t('start'));
+  b.dataset.t = 'start';
+  b.onclick = start;
+  const p = el('p', null, t('intro'));
+  p.dataset.t = 'intro';
+  d.append(icon, p, b);
+  $('log').append(d);
+}
+function start() {
+  if (busy) return;
+  started = true;
+  if (isLive()) { liveStart(); return; }
+  turn(L().kick, null);
+}
+function sendUser(raw) {
+  const text = (raw || '').trim();
+  if (!text || busy) return;
+  $('text').value = '';
+  stopAudio();
+  if (isLive()) { liveSendText(text); return; }
+  const bubble = add(el('div', 'msg me'));
+  bubble.append(el('div', 'jp', text));
+  started = true;
+  turn(text, bubble);
+}
+
+async function turn(userText, userBubble) {
+  setBusy(true); status(t('thinking'));
+  history.push({ role: 'user', parts: [{ text: userText }] });
+  try {
+    const data = await geminiAuto('chatModel', {
+      systemInstruction: { parts: [{ text: systemPrompt() }] },
+      contents: history,
+      generationConfig: { responseMimeType: 'application/json', responseSchema: schema(), temperature: 0.8 },
+    });
+    const raw = textOf(data);
+    if (!raw) throw new Error(t('noReply'));
+    let r;
+    try { r = JSON.parse(raw); } catch { r = { reply: raw }; }
+    if (!r.reply) throw new Error(t('badReply'));
+    history.push({ role: 'model', parts: [{ text: raw }] });
+    if (userBubble) showCorrection(userBubble, r.correction);
+    const b = botBubble(r);
+    status('');
+    setBusy(false);
+    await speak(r.reply, b);
+  } catch (e) {
+    history.pop();
+    sys(e.message, 'err');
+    status('');
+  } finally {
+    setBusy(false);
+  }
+}
+
+function showCorrection(bubble, c) {
+  if (!c) return;
+  if (c.needed && c.corrected) {
+    const n = el('div', 'note fix');
+    n.append(el('b', null, c.corrected), document.createTextNode(c.explanation || ''));
+    bubble.append(n);
+  } else {
+    bubble.append(el('div', 'note ok', t('natural')));
+  }
+}
+
+function botBubble(r) {
+  const b = el('div', 'msg bot');
+  const jp = el('div', 'jp' + ($('showText').checked ? '' : ' hidden'), r.reply);
+  jp.title = t('toggleSub');
+  jp.onclick = () => jp.classList.toggle('hidden');
+  const reading = el('div', 'sub', r.reading || ''); reading.hidden = true;
+  const trans = el('div', 'sub', r.translation || ''); trans.hidden = true;
+  const tools = el('div', 'tools');
+  const bPlay = el('button', null, t('again'));
+  bPlay.onclick = () => speak(r.reply, b);
+  const bGem = el('button', 'gbtn', t('gem'));
+  bGem.title = t('gemTitle');
+  bGem.onclick = async () => {
+    bGem.disabled = true;
+    try { await speak(r.reply, b, true); } finally { bGem.disabled = false; }
+  };
+  tools.append(bPlay, bGem);
+  if (r.reading) { const x = el('button', null, t('reading')); x.onclick = () => { reading.hidden = !reading.hidden; }; tools.append(x); }
+  if (r.translation) { const x = el('button', null, t('trans')); x.onclick = () => { trans.hidden = !trans.hidden; }; tools.append(x); }
+  b.append(jp, reading, trans, tools);
+  return add(b);
+}
+
+async function summarize() {
+  if (busy) return;
+  const [me, partner] = L().who;
+  const ja = $('lang').value === 'ja';
+  const said = isLive()
+    ? live.lines.map(l => `${l.me ? me : partner}: ${l.text}`)
+    : history.slice(1).map(h => {
+      if (h.role === 'user') return `${me}: ` + h.parts[0].text;
+      try { return `${partner}: ` + JSON.parse(h.parts[0].text).reply; } catch { return `${partner}: ` + h.parts[0].text; }
+    });
+  if (said.length < 2) { sys(t('talkMore')); return; }
+  stopAudio(); stopMic(); liveStop();
+  setBusy(true); status(t('reviewing'));
+  const lines = said.join('\n');
+  try {
+    const data = await geminiAuto('chatModel', {
+      contents: [{ role: 'user', parts: [{ text:
+`Below is the transcript of ${ja ? 'a Japanese' : 'an English'} speaking practice by ${native().learnerEn}. Level: ${ja ? 'JLPT' : 'TOEIC'} ${levelOf()[1]}
+Write a short review note in ${native().en}. Plain text only, no Markdown symbols. Use exactly these three headings, each on its own line:
+${t('rvGood')}
+1-2 points.
+${t('rvFix')}
+The original sentence, then "→" and a more natural version, each with a one-sentence explanation. If there is nothing to fix, say that there were no clear mistakes.
+${t('rvWords')}
+Up to 6 items, each with ${ja ? 'its reading and ' : ''}its meaning in ${native().en}.
+
+Transcript:
+${lines}` }] }],
+    }, 45000, false); // a review is longer than a reply: more time, and no hedging
+    const box = el('div', 'msg summary');
+    box.append(el('h2', null, t('reviewTitle')), el('div', 'body', textOf(data).trim() || t('empty')));
+    add(box);
+  } catch (e) {
+    sys(e.message, 'err');
+  } finally {
+    setBusy(false); status('');
+  }
+}
+
+// ---------- speech output ----------
+function stopAudio() {
+  liveSilence();
+  live.hold = false;
+  if (player) { player.onpause = player.onended = null; player.pause(); player = null; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+// force: the user pressed "Gemini 聲音" on this reply. Audio already generated for a reply is
+// kept on its bubble, so hearing the same sentence again costs no quota.
+async function speak(text, bubble, force = false) {
+  stopAudio();
+  const want = force || cfg('engine') === 'gemini';
+  const ready = !!bubble._url || ttsUsable();
+  if (want && !ready && (force || !ttsNoted)) {
+    ttsNoted = true;
+    sys(t(force ? 'ttsNotBackOne' : 'ttsNotBackNow', waitText(cfg('ttsModel')) || t('backLater')));
+  }
+  if (want && ready) {
+    try {
+      if (!bubble._url) {
+        status(t('makingAudio'));
+        bubble._url = await geminiTts(text);
+      }
+      status('');
+      const a = new Audio(bubble._url);
+      a.playbackRate = Number(cfg('rate'));
+      player = a;
+      await a.play();
+      return;
+    } catch (e) {
+      status('');
+      if (e.name === 'NotAllowedError') { sys(t('autoplay')); return; }
+      if (e.status === 429) {
+        ttsNoted = true;
+        sys(t('ttsAllOut', waitText(cfg('ttsModel')) || t('backLater')), 'err');
+      } else {
+        sys(t('ttsFail') + '\n' + e.message, 'err');
+      }
+    }
+  }
+  browserTts(text);
+}
+async function geminiTts(text) {
+  const data = await geminiAuto('ttsModel', {
+    contents: [{ parts: [{ text }] }],
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg('voice') } } },
+    },
+  });
+  const part = (data.candidates?.[0]?.content?.parts || []).find(p => p.inlineData);
+  if (!part) throw new Error(t('ttsNoAudio'));
+  const { data: b64, mimeType = '' } = part.inlineData;
+  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  if (!/L16|pcm/i.test(mimeType)) return URL.createObjectURL(new Blob([bytes], { type: mimeType || 'audio/wav' }));
+  const rate = Number(/rate=(\d+)/.exec(mimeType)?.[1]) || 24000;
+  return URL.createObjectURL(new Blob([wavHeader(bytes.length, rate), bytes], { type: 'audio/wav' }));
+}
+function wavHeader(len, rate) {
+  const v = new DataView(new ArrayBuffer(44));
+  const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + len, true); str(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, 'data'); v.setUint32(40, len, true);
+  return v.buffer;
+}
+function browserTts(text) {
+  if (!('speechSynthesis' in window)) { sys(t('noSynth'), 'err'); return; }
+  const u = new SpeechSynthesisUtterance(text);
+  const l = L();
+  u.lang = l.stt;
+  u.rate = Number(cfg('rate'));
+  // prefer an exact regional match (en-US) over any voice of the language (en-GB, en-AU, ...)
+  const all = speechSynthesis.getVoices().map(x => [x, x.lang.replace('_', '-')]);
+  const exact = all.filter(([, tag]) => tag === l.stt).map(([x]) => x);
+  const v = exact.length ? exact : all.filter(([, tag]) => tag.startsWith($('lang').value)).map(([x]) => x);
+  if (v.length) u.voice = v.find(x => l.voices.test(x.name)) || v[0];
+  speechSynthesis.speak(u);
+}
+if ('speechSynthesis' in window) speechSynthesis.getVoices(); // warm up the voice list
+
+// ---------- Live API: speech in, speech out over one WebSocket ----------
+// The Live model only talks. Subtitles come from its transcription of both sides; the reading,
+// translation and correction of each exchange are asked from the text model afterwards.
+function livePrompt() {
+  const s = SCENARIOS.find(x => x[0] === $('scenario').value);
+  if ($('lang').value === 'en') {
+    const scene = s[0] === 'custom' ? (cfg('custom') || 'free small talk') : s[3];
+    return `You are an English conversation partner in a spoken practice session. The learner is ${native().learnerEn}.
+Scene: ${scene}
+Level: ${levelOf()[2]}
+
+Rules:
+- Stay in character for the scene and speak only natural spoken English. Never switch to another language.
+- Keep each reply to 1-3 short sentences and add a question or a prompt so the conversation continues.
+- At lower levels speak slowly and clearly.
+- Do not correct or explain the learner's mistakes; a separate tool does that. If you cannot understand, ask again naturally.
+- When the learner is silent, wait.`;
+  }
+  const scene = s[0] === 'custom' ? (cfg('custom') || '自由な雑談') : s[2];
+  return `あなたは日本語会話の練習相手で、これは音声での会話練習です。学習者は${native().learnerJa}です。
+場面: ${scene}
+レベル: ${levelOf()[2]}
+
+ルール:
+- 場面の役になりきり、自然な話し言葉の日本語だけで話す。他の言語に切り替えない。
+- 返答は1〜3文と短くし、会話が続くように質問や話題を添える。
+- レベルが低いときは、ゆっくりはっきり話す。
+- 学習者の間違いを指摘したり解説したりしない(添削は別の仕組みが行う)。聞き取れないときは自然に聞き返す。
+- 学習者が黙っているときは待つ。`;
+}
+function notesPrompt(said, reply) {
+  const ja = $('lang').value === 'ja';
+  const name = ja ? 'Japanese' : 'English';
+  return `You are a language tutor reviewing one exchange from ${ja ? 'a Japanese' : 'an English'} speaking practice. The learner is ${native().learnerEn}. Level: ${ja ? 'JLPT' : 'TOEIC'} ${levelOf()[1]}
+
+The learner said (speech recognition output, so ignore punctuation, ${ja ? 'kanji conversion' : 'capitalization'} and homophone mistakes; may be empty):
+"""${said}"""
+
+The partner replied:
+"""${reply}"""
+
+Return JSON:
+${ja ? '- reading: the partner\'s reply written entirely in hiragana.\n' : ''}${sameLang() ? '' : `- translation: ${native().en} translation of the partner's reply.\n`}- correction.needed: true only if the learner's utterance has a grammar, vocabulary or politeness mistake or sounds unnatural. false if it is empty or fine.
+- correction.corrected: when needed is true, a more natural ${name} version of what the learner said.
+- correction.explanation: when needed is true, a short explanation in ${native().en} (1-2 sentences).`;
+}
+
+function liveStatus() {
+  const on = live.state === 'on';
+  const hearing = !live.muted && !!live.micStream && (!live.manual || live.talking);
+  $('mic').classList.toggle('on', on && hearing);
+  if (live.state === 'connecting') status(t('connecting'));
+  else if (live.state === 'paused') status(t('paused'));
+  else if (!on) status('');
+  else if (live.muted || !live.micStream) status(t('micOff'));
+  else if (live.manual) status(t(live.talking ? 'listening' : 'manualIdle'));
+  else status(t('connected'));
+}
+function liveSend(obj) {
+  if (live.ws?.readyState === 1) live.ws.send(JSON.stringify(obj));
+}
+function nextLiveModel() {
+  return [cfg('liveModel'), ...(cachedModels()?.liveModel || LIVE_DEFAULT)].find(n => !live.tried.includes(n));
+}
+function liveStart() {
+  if (!cfg('apiKey')) { $('dlg').showModal(); sys(t('needKey'), 'err'); return; }
+  if (!window.WebSocket || !navigator.mediaDevices?.getUserMedia) {
+    sys(t('noLive'), 'err');
+    return;
+  }
+  liveStop();
+  $('empty')?.remove();
+  Object.assign(live, {
+    handle: null, lean: 0, tried: [], retries: 0, kicked: false, everOn: false, model: null,
+    muted: false, lines: [], pendingText: null,
+  });
+  // sound output and the microphone prompt both need this click
+  live.outCtx = live.outCtx || new AudioContext();
+  live.outCtx.resume();
+  liveConnect();
+  micStart();
+}
+// resume: stay on the same model and, when the server gave one, continue the same session.
+function liveConnect(resume = false) {
+  const model = live.model = (resume && live.model) || nextLiveModel();
+  live.state = 'connecting';
+  liveStatus();
+  const ws = live.ws = new WebSocket(`${LIVE_URL}?key=${encodeURIComponent(cfg('apiKey'))}`);
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => ws.send(JSON.stringify({ setup: liveSetup(model) }));
+  ws.onmessage = ev => {
+    if (ws !== live.ws) return;
+    let m;
+    try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : new TextDecoder().decode(ev.data)); } catch { return; }
+    liveMessage(m);
+  };
+  ws.onclose = ev => { if (ws === live.ws) liveClosed(ev); };
+  clearTimeout(live.timer);
+  live.timer = setTimeout(() => { if (ws === live.ws && live.state === 'connecting') ws.close(); }, 15000);
+}
+// A setup the server refuses (close code 1007) is retried with one optional part left out,
+// because the voices, language codes and turn settings a model accepts differ. Each step names
+// what is dropped; the order tries single suspects first so a working voice is not lost needlessly.
+const LEAN = [{}, { wait: 1 }, { lang: 1 }, { wait: 1, lang: 1 }, { wait: 1, lang: 1, voice: 1 }];
+function liveSetup(model) {
+  const speech = {};
+  const drop = LEAN[live.lean];
+  if (!drop.voice) speech.voiceConfig = { prebuiltVoiceConfig: { voiceName: cfg('voice') } };
+  if (!drop.lang && !/gemini-2\.5/.test(model)) speech.languageCode = $('lang').value === 'en' ? 'en-US' : 'ja';
+  return {
+    model: 'models/' + model,
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      ...(Object.keys(speech).length ? { speechConfig: speech } : {}),
+    },
+    systemInstruction: { parts: [{ text: livePrompt() }] },
+    inputAudioTranscription: {},
+    outputAudioTranscription: {},
+    contextWindowCompression: { slidingWindow: {} },   // lets a session run past 15 minutes
+    sessionResumption: live.handle ? { handle: live.handle } : {},
+    ...liveTurnConfig(),
+  };
+}
+// How the end of the learner's turn is found. Automatic: the server decides (its own default, or
+// after the chosen length of silence). Manual: the server does not listen for pauses at all and
+// the mic button sends the start and the end. Left out once the server has refused the setup
+// three times (lean 3), so an unsupported setting can never block the connection.
+function liveTurnConfig() {
+  const wait = cfg('turnWait');
+  live.manual = false;
+  if (wait === 'auto' || LEAN[live.lean].wait) return {};
+  if (wait === 'manual') {
+    live.manual = true;
+    return { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } };
+  }
+  return { realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: Number(wait) } } };
+}
+function liveMessage(m) {
+  if (m.setupComplete) {
+    clearTimeout(live.timer);
+    live.state = 'on'; live.everOn = true; live.retries = 0; live.talking = false;
+    if (LEAN[live.lean].wait && cfg('turnWait') !== 'auto' && !noted.has('wait')) { noted.add('wait'); sys(t('waitIgnored')); }
+    if (!live.kicked) { live.kicked = true; liveSend({ realtimeInput: { text: L().kick } }); }
+    if (live.pendingText) { liveSend({ realtimeInput: { text: live.pendingText } }); live.pendingText = null; }
+    liveStatus();
+    return;
+  }
+  if (m.sessionResumptionUpdate) {
+    const u = m.sessionResumptionUpdate;
+    if (u.resumable && u.newHandle) live.handle = u.newHandle;
+    return;
+  }
+  // The server is about to close this connection (about every 10 minutes): reconnect between turns.
+  if (m.goAway) { live.renew = true; if (!live.curBot) liveRenew(); return; }
+  const sc = m.serverContent;
+  if (!sc) return;
+  if (sc.inputTranscription?.text) liveUserText(sc.inputTranscription.text);
+  if (sc.outputTranscription?.text) {
+    const bot = liveBot();
+    bot.text += sc.outputTranscription.text;
+    bot.jp.textContent = bot.text;
+    $('main').scrollTop = $('main').scrollHeight;
+  }
+  for (const p of sc.modelTurn?.parts || []) if (p.inlineData?.data) livePlay(p.inlineData.data);
+  if (sc.interrupted) liveSilence();   // the learner started talking over the partner
+  if (sc.turnComplete) liveTurnDone();
+}
+function liveRenew() {
+  live.renew = false;
+  const old = live.ws;
+  live.ws = null;
+  try { old?.close(1000); } catch {}
+  liveConnect(true);
+}
+function liveClosed(ev) {
+  clearTimeout(live.timer);
+  const was = live.state, model = live.model;
+  live.ws = null;
+  const why = t('code', ev.code) + (ev.reason ? ': ' + ev.reason : '');
+  if (was === 'connecting' && !live.everOn) {
+    if (ev.code === 1007 && live.lean < LEAN.length - 1) { live.lean++; liveConnect(true); return; }
+    live.tried.push(model); live.lean = 0; live.model = null;
+    if (nextLiveModel()) {
+      sys(t('liveNext', model, why));
+      liveConnect();
+      return;
+    }
+    liveStop(); started = false; status('');
+    if (!$('log').querySelector('.msg')) showEmpty();   // nothing was said yet: offer the start button again
+    sys(t('liveFail', why), 'err');
+    return;
+  }
+  if (live.curBot) liveTurnDone();
+  if (was === 'on' && (/inactiv/i.test(ev.reason || '') || live.muted)) { live.state = 'paused'; liveStatus(); return; }
+  if (live.retries >= 3) {
+    live.state = 'paused'; liveStatus();
+    sys(t('liveDrop', why), 'err');
+    return;
+  }
+  if (live.retries === 2) live.handle = null;   // the old session cannot be continued: start a new one
+  live.retries++;
+  live.state = 'connecting'; liveStatus();
+  setTimeout(() => { if (live.state === 'connecting' && !live.ws) liveConnect(true); }, 500 * live.retries);
+}
+function liveStop() {
+  clearTimeout(live.timer);
+  const ws = live.ws;
+  live.ws = null; live.state = 'off';
+  try { ws?.close(1000); } catch {}
+  micStop(); liveSilence();
+  live.curBot = live.curUser = live.nextUser = null;
+  live.renew = false; live.hold = false; live.talking = false;
+  $('mic').classList.remove('on');
+}
+
+// --- who said what ---
+// Transcription has no guaranteed order: the learner's words can arrive just after the partner
+// has started answering. Speech that arrives later than that is the learner talking over the
+// partner, and belongs to the next exchange.
+function liveUserBubble(fresh) {
+  const bot = live.curBot;
+  const slot = bot && Date.now() - bot.t0 >= 1500 ? 'nextUser' : 'curUser';
+  if (live[slot] && !fresh) return live[slot];
+  const node = el('div', 'msg me'), jp = el('div', 'jp', '');
+  node.append(jp);
+  const u = { el: node, jp, text: '' };
+  if (bot && slot === 'curUser') { $('log').insertBefore(node, bot.el); bot.user = u; } else add(node);
+  return live[slot] = u;
+}
+function liveUserText(t) {
+  const u = liveUserBubble(false);
+  if (u.typed) return;
+  u.text += t;
+  u.jp.textContent = u.text;
+  $('main').scrollTop = $('main').scrollHeight;
+}
+function liveSendText(text) {
+  if (live.state === 'off') {
+    // Typing before anything is running starts the session; the learner's message opens it.
+    liveStart();
+    if (live.state === 'off') { $('text').value = text; return; }   // could not start (no key, no support)
+    live.kicked = true;   // so the partner is not also asked to speak first
+  }
+  liveSilence();
+  const u = liveUserBubble(true);
+  u.typed = true; u.text = text; u.jp.textContent = text;
+  if (live.state === 'on') { liveSend({ realtimeInput: { text } }); return; }
+  live.pendingText = text;
+  if (live.state === 'paused') { live.retries = 0; liveConnect(true); }
+}
+function liveBot() {
+  if (live.curBot) return live.curBot;
+  const node = el('div', 'msg bot');
+  const jp = el('div', 'jp' + ($('showText').checked ? '' : ' hidden'), '');
+  jp.title = t('toggleSub');
+  jp.onclick = () => jp.classList.toggle('hidden');
+  const reading = el('div', 'sub', ''), trans = el('div', 'sub', ''), tools = el('div', 'tools');
+  reading.hidden = trans.hidden = true;
+  node.append(jp, reading, trans, tools);
+  add(node);
+  return live.curBot = { el: node, jp, reading, trans, tools, text: '', pcm: [], t0: Date.now(), user: live.curUser };
+}
+function liveTurnDone() {
+  const bot = live.curBot;
+  if (!bot) { if (live.renew) liveRenew(); return; }
+  const user = bot.user;
+  live.curBot = null; live.curUser = live.nextUser; live.nextUser = null;
+  bot.text = bot.text.trim();
+  if (!bot.text) bot.jp.textContent = t('noSub');
+  const said = (user?.text || '').trim();
+  if (said) live.lines.push({ me: true, text: said });
+  if (bot.text) live.lines.push({ me: false, text: bot.text });
+  if (bot.pcm.length) {
+    const again = el('button', null, t('again'));
+    again.onclick = () => liveReplay(bot);
+    bot.tools.append(again);
+  }
+  if (bot.text) liveNotes(user, said, bot);
+  if (live.renew) liveRenew();
+}
+async function liveNotes(user, said, bot) {
+  quiet++;
+  try {
+    const data = await geminiAuto('chatModel', {
+      contents: [{ role: 'user', parts: [{ text: notesPrompt(said, bot.text) }] }],
+      generationConfig: { responseMimeType: 'application/json', responseSchema: schema(false), temperature: 0.2 },
+    }, 20000, false);
+    const r = JSON.parse(textOf(data));
+    for (const [key, label] of [['reading', t('reading')], ['trans', t('trans')]]) {
+      const text = key === 'trans' ? r.translation : r.reading;
+      if (!text) continue;
+      bot[key].textContent = text;
+      const b = el('button', null, label);
+      b.onclick = () => { bot[key].hidden = !bot[key].hidden; };
+      bot.tools.append(b);
+    }
+    if (said && user) showCorrection(user.el, r.correction);
+  } catch (e) {
+    if (!noted.has('notes')) {
+      noted.add('notes');
+      sys(t('notesFail') + '\n' + e.message, 'err');
+    }
+  } finally {
+    quiet--;
+  }
+}
+
+// --- sound out: 16-bit PCM at 24 kHz, queued back to back as it arrives ---
+function unb64(b64) { return Uint8Array.from(atob(b64), c => c.charCodeAt(0)); }
+function livePlay(b64) {
+  const bot = liveBot();
+  const bytes = unb64(b64);
+  bot.pcm.push(bytes);
+  const ctx = live.outCtx;
+  if (!ctx) return;
+  const pcm = new Int16Array(bytes.buffer, 0, bytes.length >> 1);
+  if (!pcm.length) return;
+  const buf = ctx.createBuffer(1, pcm.length, 24000);
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(ctx.destination);
+  const at = Math.max(ctx.currentTime + 0.03, live.nextTime);
+  src.start(at);
+  live.nextTime = at + buf.duration;
+  live.sources.add(src);
+  src.onended = () => live.sources.delete(src);
+}
+function liveSilence() {
+  for (const s of live.sources) { try { s.stop(); } catch {} }
+  live.sources.clear();
+  live.nextTime = 0;
+}
+// Replays the stored sound of one reply. The microphone is held meanwhile so the partner does
+// not hear its own voice as the learner's.
+function liveReplay(bot) {
+  stopAudio();
+  if (!bot.url) {
+    const len = bot.pcm.reduce((n, c) => n + c.length, 0);
+    const all = new Uint8Array(len);
+    let o = 0;
+    for (const c of bot.pcm) { all.set(c, o); o += c.length; }
+    bot.url = URL.createObjectURL(new Blob([wavHeader(len, 24000), all], { type: 'audio/wav' }));
+  }
+  const a = new Audio(bot.url);
+  a.playbackRate = Number(cfg('rate'));
+  player = a;
+  live.hold = true;
+  const release = () => { live.hold = false; };
+  a.onended = a.onpause = release;
+  a.play().catch(release);
+}
+
+// --- sound in: microphone -> 16-bit PCM at 16 kHz -> base64 chunks ---
+function b64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+async function micStart() {
+  if (live.micStream) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+    });
+    if (live.state === 'off') { stream.getTracks().forEach(t => t.stop()); return; }  // ended meanwhile
+    let ctx;
+    try { ctx = new AudioContext({ sampleRate: 16000 }); } catch { ctx = new AudioContext(); }
+    const src = ctx.createMediaStreamSource(stream);
+    const proc = ctx.createScriptProcessor(2048, 1, 1);
+    const sink = ctx.createGain();
+    sink.gain.value = 0;   // the processor only runs when connected to an output; keep it silent
+    src.connect(proc); proc.connect(sink); sink.connect(ctx.destination);
+    const mimeType = `audio/pcm;rate=${ctx.sampleRate}`;
+    proc.onaudioprocess = e => {
+      if (live.muted || live.hold || live.state !== 'on' || (live.manual && !live.talking)) return;
+      const f = e.inputBuffer.getChannelData(0);
+      const pcm = new Int16Array(f.length);
+      for (let i = 0; i < f.length; i++) {
+        const v = Math.max(-1, Math.min(1, f[i]));
+        pcm[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+      }
+      liveSend({ realtimeInput: { audio: { data: b64(new Uint8Array(pcm.buffer)), mimeType } } });
+    };
+    Object.assign(live, { micStream: stream, micCtx: ctx, micProc: proc });
+  } catch (e) {
+    live.muted = true;
+    sys(e.name === 'NotAllowedError'
+      ? t('micDenied')
+      : t('micErr', e.message), 'err');
+  }
+  if (live.state !== 'off') liveStatus();
+}
+function micStop() {
+  live.micStream?.getTracks().forEach(t => t.stop());
+  try { live.micCtx?.close(); } catch {}
+  live.micStream = live.micCtx = live.micProc = null;
+}
+// The microphone button: start, pause / resume listening, or wake a paused session.
+function liveMicButton() {
+  if (busy) return;
+  if (live.state === 'off') { start(); return; }
+  if (live.state === 'connecting') return;
+  if (live.state === 'paused') {
+    live.muted = false; live.retries = 0;
+    liveConnect(true);
+    micStart();
+    return;
+  }
+  if (!live.micStream) { live.muted = false; micStart(); return; }
+  if (live.manual) {
+    // one press opens the learner's turn (and cuts the partner off), the next one closes it
+    live.talking = !live.talking;
+    if (live.talking) liveSilence();
+    liveSend({ realtimeInput: live.talking ? { activityStart: {} } : { activityEnd: {} } });
+    liveStatus();
+    return;
+  }
+  live.muted = !live.muted;
+  if (live.muted) liveSend({ realtimeInput: { audioStreamEnd: true } });
+  liveStatus();
+}
+
+// ---------- speech input ----------
+const SR =window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, finalText = '';
+function stopMic() { if (rec) rec.stop(); }
+$('mic').onclick = () => {
+  if (isLive()) { liveMicButton(); return; }
+  if (rec) { rec.stop(); return; }
+  if (!SR) { sys(t('noSR'), 'err'); return; }
+  if (busy) return;
+  stopAudio();
+  finalText = '';
+  const r = new SR();
+  r.lang = L().stt; r.interimResults = true; r.continuous = true;
+  r.onresult = e => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) finalText += t; else interim += t;
+    }
+    $('text').value = finalText + interim;
+  };
+  r.onerror = e => {
+    const m = {
+      'not-allowed': t('srDenied'),
+      'service-not-allowed': t('srService'),
+      'network': t('srNetwork'),
+      'audio-capture': t('srNoMic'),
+    }[e.error];
+    if (m) sys(m, 'err');
+  };
+  r.onend = () => {
+    rec = null;
+    $('mic').classList.remove('on');
+    status('');
+    const t = $('text').value.trim();
+    if (t) sendUser(t);
+  };
+  try { r.start(); } catch (e) { sys(t('micErr', e.message), 'err'); return; }
+  rec = r;
+  $('mic').classList.add('on');
+  status(t('listening'));
+};
+
+if (!cfg('apiKey')) $('dlg').showModal();
+</script>
+</body>
+</html>
