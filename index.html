@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#c8402f">
+<meta name="apple-mobile-web-app-title" content="會話練習">
 <title>日文會話練習</title>
 <style>
   :root {
@@ -46,6 +48,15 @@
   #log { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
   .empty { text-align: center; color: var(--muted); margin-top: 12vh; }
   .empty p { margin: 6px 0 18px; }
+  /* the "add to home screen" guide: offered until the page already runs as an installed app */
+  .appbtn { display: block; margin: 18px auto 0; font-size: 14px; color: var(--muted); }
+  body.standalone .appbtn { display: none; }
+  #app { width: min(560px, 94vw); }
+  #app .lead { margin: 0 0 12px; }
+  #app details { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; }
+  #app summary { cursor: pointer; font-weight: 600; }
+  #app details .steps { margin-top: 10px; }
+  #app .tip { font-size: 14px; color: var(--muted); margin: 6px 0 0; }
 
   .msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); }
   .msg.bot { background: var(--bot); align-self: flex-start; border-bottom-left-radius: 4px; }
@@ -137,6 +148,7 @@
       <div style="font-size:40px">🗣️</div>
       <p data-t="intro">選好語言、情境和程度後按下開始，對方會先開口。</p>
       <button class="primary" id="btnStart" data-t="start">開始對話</button>
+      <button class="appbtn" data-t="appBtn" onclick="openAppGuide()">📱 加到手機主畫面</button>
     </div>
   </div>
 </main>
@@ -235,7 +247,89 @@
   </details>
   <div class="actions">
     <small id="ver" style="margin-right:auto;align-self:center;color:var(--muted)"></small>
+    <button class="appbtn" type="button" data-t="appBtn" onclick="openAppGuide()" style="margin:0">📱 加到手機主畫面</button>
     <button id="btnClose" class="primary" type="button" data-t="done">完成</button>
+  </div>
+</dialog>
+
+<dialog id="app" data-ta="appTitle">
+  <div data-only="zh">
+    <h2>加到手機主畫面</h2>
+    <p class="lead">加到主畫面後，就能像 App 一樣點圖示直接開啟，不用每次輸入網址。</p>
+    <details data-os="ios">
+      <summary>iPhone／iPad</summary>
+      <ol class="steps">
+        <li>用 <b>Safari</b> 開啟這個網頁。</li>
+        <li>點畫面下方的<b>「分享」</b>按鈕(方框加上向上的箭頭)。</li>
+        <li>把選單往上滑，點<b>「加入主畫面」</b>。</li>
+        <li>點右上角的<b>「加入」</b>。</li>
+      </ol>
+    </details>
+    <details data-os="android">
+      <summary>Android 手機</summary>
+      <ol class="steps">
+        <li>用 <b>Chrome</b> 開啟這個網頁。</li>
+        <li>點右上角的<b>「⋮」</b>(三個點)。</li>
+        <li>點<b>「加到主畫面」</b>(有些手機會顯示「安裝應用程式」)。</li>
+        <li>點<b>「新增」</b>。</li>
+      </ol>
+    </details>
+    <p class="tip">・第一次開始對話時會詢問能不能使用麥克風，請選「允許」。</p>
+    <p class="tip">・從主畫面的圖示開啟後，如果畫面要求輸入 API Key，請再貼一次。</p>
+    <p class="tip">・選單的名稱可能因手機版本而略有不同。</p>
+  </div>
+  <div data-only="ja">
+    <h2>スマホのホーム画面に追加</h2>
+    <p class="lead">ホーム画面に追加すると、アプリのようにアイコンから直接開けます。毎回 URL を入力する必要がなくなります。</p>
+    <details data-os="ios">
+      <summary>iPhone／iPad</summary>
+      <ol class="steps">
+        <li><b>Safari</b> でこのページを開きます。</li>
+        <li>画面下の<b>「共有」</b>ボタン(四角から上向きの矢印が出ているマーク)を押します。</li>
+        <li>メニューを上にスクロールして、<b>「ホーム画面に追加」</b>を押します。</li>
+        <li>右上の<b>「追加」</b>を押します。</li>
+      </ol>
+    </details>
+    <details data-os="android">
+      <summary>Android</summary>
+      <ol class="steps">
+        <li><b>Chrome</b> でこのページを開きます。</li>
+        <li>右上の<b>「⋮」</b>(点が3つ)を押します。</li>
+        <li><b>「ホーム画面に追加」</b>を押します(「アプリをインストール」と出る機種もあります)。</li>
+        <li><b>「追加」</b>を押します。</li>
+      </ol>
+    </details>
+    <p class="tip">・初めて会話を始めるとき、マイクを使ってよいか聞かれます。「許可」を選んでください。</p>
+    <p class="tip">・ホーム画面のアイコンから開いたあと、API Key の入力を求められたら、もう一度貼り付けてください。</p>
+    <p class="tip">・メニューの名前は、機種やバージョンによって少し違うことがあります。</p>
+  </div>
+  <div data-only="en">
+    <h2>Add to your phone's home screen</h2>
+    <p class="lead">Once it is on your home screen you can open it from its icon like an app, without typing the address each time.</p>
+    <details data-os="ios">
+      <summary>iPhone / iPad</summary>
+      <ol class="steps">
+        <li>Open this page in <b>Safari</b>.</li>
+        <li>Tap the <b>Share</b> button at the bottom (a square with an arrow pointing up).</li>
+        <li>Scroll the menu up and tap <b>Add to Home Screen</b>.</li>
+        <li>Tap <b>Add</b> at the top right.</li>
+      </ol>
+    </details>
+    <details data-os="android">
+      <summary>Android</summary>
+      <ol class="steps">
+        <li>Open this page in <b>Chrome</b>.</li>
+        <li>Tap <b>⋮</b> (three dots) at the top right.</li>
+        <li>Tap <b>Add to Home screen</b> (some phones say "Install app").</li>
+        <li>Tap <b>Add</b>.</li>
+      </ol>
+    </details>
+    <p class="tip">- The first time you start a conversation you are asked whether the microphone may be used. Choose "Allow".</p>
+    <p class="tip">- If the app asks for an API key after you open it from the icon, paste it in again.</p>
+    <p class="tip">- Menu names can differ slightly between phones and versions.</p>
+  </div>
+  <div class="actions">
+    <button id="btnAppClose" class="primary" type="button" data-t="helpOk">我知道了</button>
   </div>
 </dialog>
 
@@ -313,7 +407,7 @@
 
 <script>
 'use strict';
-const VERSION = '2026-12-16 v17'; // shown in the settings dialog, to tell which copy a browser has loaded
+const VERSION = '2026-12-16 v18'; // shown in the settings dialog, to tell which copy a browser has loaded
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const $ = id => document.getElementById(id);
 
@@ -395,6 +489,9 @@ const STR = {
   version: ['版本 {0}', 'バージョン {0}', 'Version {0}'],
   helpTitle: ['如何取得 Gemini API Key', 'Gemini API Key の取得方法', 'How to get a Gemini API key'],
   helpOk: ['我知道了', 'わかりました', 'Got it'],
+  appBtn: ['📱 加到手機主畫面', '📱 ホーム画面に追加', '📱 Add to home screen'],
+  appTitle: ['加到手機主畫面', 'スマホのホーム画面に追加', 'Add to your phone\'s home screen'],
+  appName: ['會話練習', '会話練習', 'Talk Practice'],
   // requests to Gemini
   needKey: ['請先在設定填入 Gemini API Key。', '先に設定で Gemini API Key を入力してください。', 'Please enter your Gemini API key in Settings first.'],
   needKeyFirst: ['請先填入 API Key', '先に API Key を入力してください', 'Enter your API key first'],
@@ -630,6 +727,8 @@ function applyLang() {
 function applyUi() {
   const u = UI[uiIdx()], i = uiIdx();
   document.documentElement.lang = { zh: 'zh-Hant', ja: 'ja', en: 'en' }[u];
+  // the name suggested under the icon when the page is added to a home screen
+  document.querySelector('meta[name="apple-mobile-web-app-title"]').content = t('appName');
   document.body.dataset.ui = u;
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
   for (const e of document.querySelectorAll('[data-tp]')) e.placeholder = t(e.dataset.tp);
@@ -677,6 +776,36 @@ $('btnSettings').onclick = () => $('dlg').showModal();
 $('btnClose').onclick = () => $('dlg').close();
 $('btnKeyHelp').onclick = () => $('help').showModal();
 $('btnHelpClose').onclick = () => $('help').close();
+// "Add to home screen" guide. The steps for the phone in hand are opened; on a computer, both.
+function openAppGuide() {
+  const ua = navigator.userAgent;
+  const os = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios'
+    : /Android/.test(ua) ? 'android' : '';
+  for (const d of document.querySelectorAll('#app details')) d.open = !os || d.dataset.os === os;
+  $('app').showModal();
+}
+$('btnAppClose').onclick = () => $('app').close();
+// Already opened from a home-screen icon: the guide is no longer offered.
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) document.body.classList.add('standalone');
+// Home-screen icon, drawn here so the page stays a single file.
+try {
+  const c = document.createElement('canvas');
+  c.width = c.height = 192;
+  const g = c.getContext('2d');
+  g.fillStyle = '#c8402f';
+  g.fillRect(0, 0, 192, 192);
+  g.fillStyle = '#fff';
+  g.font = 'bold 116px "Hiragino Sans", "PingFang TC", "Noto Sans CJK TC", sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('話', 96, 104);
+  const png = c.toDataURL('image/png');
+  for (const rel of ['apple-touch-icon', 'icon']) {
+    const link = document.createElement('link');
+    link.rel = rel; link.href = png;
+    document.head.append(link);
+  }
+} catch {}
 // The per-reply "Gemini 聲音" button is only useful when Gemini is not already reading everything.
 const applyEngine = () => document.body.classList.toggle('all-gemini', $('engine').value === 'gemini');
 $('engine').addEventListener('change', applyEngine); applyEngine();
@@ -1073,7 +1202,10 @@ function showEmpty() {
   b.onclick = start;
   const p = el('p', null, t('intro'));
   p.dataset.t = 'intro';
-  d.append(icon, p, b);
+  const a = el('button', 'appbtn', t('appBtn'));
+  a.dataset.t = 'appBtn';
+  a.onclick = openAppGuide;
+  d.append(icon, p, b, a);
   $('log').append(d);
 }
 function start() {
