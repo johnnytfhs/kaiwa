@@ -44,6 +44,8 @@
   button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+  /* strip under the header, shown when a newer copy of the page has been published */
+  .update { border: 0; border-radius: 0; padding: 10px 16px; font-weight: 600; background: var(--fix-bg); color: var(--fix); }
   main { flex: 1; overflow-y: auto; padding: 20px 16px; }
   #log { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
   .empty { text-align: center; color: var(--muted); margin-top: 12vh; }
@@ -103,6 +105,11 @@
   #help a { color: var(--accent); overflow-wrap: anywhere; }
   .steps { margin: 0; padding-left: 1.4em; font-size: 15px; }
   .steps li { margin-bottom: 8px; }
+  /* what to do next with the API key, or that it is confirmed, or why it was refused */
+  .keystate { font-size: 14px; margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .keystate.good { color: var(--ok); font-weight: 600; }
+  .keystate.bad { color: var(--err); }
+  input[readonly] { color: var(--muted); background: transparent; }
   .field .row { flex-wrap: wrap; }
   .field .row > input { flex: 1 1 180px; }
   /* long texts exist once per interface language; only the current one shows */
@@ -141,6 +148,7 @@
   <button id="btnSummary" data-t="review">結束並複習</button>
   <button id="btnSettings" data-t="settings">設定</button>
 </header>
+<button id="update" class="update" type="button" data-t="update" hidden></button>
 
 <main id="main">
   <div id="log">
@@ -168,9 +176,11 @@
     <label for="apiKey">Gemini API Key</label>
     <div class="row">
       <input type="password" id="apiKey" autocomplete="off" data-tp="keyPh">
+      <button id="btnModels" type="button" class="primary" data-t="keyCheck">確認 Key</button>
+      <button id="btnKeyEdit" type="button" data-t="keyEdit" hidden>更改 Key</button>
       <button id="btnKeyHelp" type="button" aria-haspopup="dialog" data-t="keyHelp">如何取得？</button>
-      <button id="btnModels" type="button" data-t="loadModels">讀取模型清單</button>
     </div>
+    <div id="keyState" class="keystate" role="status"></div>
     <small data-t="keyNote">只存在這台電腦這個瀏覽器的 localStorage，只會送到 Google 的 API。</small>
   </div>
   <div class="field">
@@ -244,6 +254,7 @@
       <select id="ttsModel"></select>
     </div>
     <small class="advnote" data-t="advNote">模型不能用、忙碌或達到額度上限時，會自動改用清單中的其他模型。</small>
+    <button id="btnReload" type="button" data-t="reload" style="margin-top:10px">重新讀取模型清單</button>
   </details>
   <div class="actions">
     <small id="ver" style="margin-right:auto;align-self:center;color:var(--muted)"></small>
@@ -344,7 +355,7 @@
     <li>按下「<b>Create API key</b>」(建立 API 金鑰)。</li>
     <li>如果畫面要求選擇專案，選「在新專案中建立」(Create API key in new project) 即可。</li>
     <li>畫面會顯示一串很長的英數字，按「<b>Copy</b>」(複製)。</li>
-    <li>回到這個網頁，把它貼到「Gemini API Key」欄位，再按「<b>讀取模型清單</b>」。出現「已讀取」就完成了。</li>
+    <li>回到這個網頁，把它貼到「Gemini API Key」欄位，再按「<b>確認 Key</b>」。出現「✓ Key 已確認」就完成了。</li>
   </ol>
   <h3>注意事項</h3>
   <ul class="steps">
@@ -354,6 +365,7 @@
     <li>使用免費額度時，對話內容可能會被 Google 用來改善服務，請不要說出機密或個人敏感資料。</li>
     <li>如果懷疑 Key 外流，回到同一個頁面把它刪除，再建立一個新的即可。</li>
     <li>畫面上的按鈕名稱可能會隨 Google 改版而略有不同。</li>
+    <li><b>免責聲明：</b>本程式只透過 Google 的 Gemini 服務運作。開發者沒有伺服器，不會收集或儲存你的對話、語音和 API Key；這些只會傳送給 Google，設定則只存在你自己的裝置上。</li>
   </ul>
   </div>
   <div data-only="ja">
@@ -366,7 +378,7 @@
     <li>「<b>Create API key</b>」(API キーを作成)を押します。</li>
     <li>プロジェクトの選択を求められたら、「新しいプロジェクトで作成」(Create API key in new project)を選びます。</li>
     <li>長い英数字の文字列が表示されるので、「<b>Copy</b>」(コピー)を押します。</li>
-    <li>このページに戻り、「Gemini API Key」の欄に貼り付けて「<b>モデル一覧を読み込む</b>」を押します。「読み込みました」と出れば完了です。</li>
+    <li>このページに戻り、「Gemini API Key」の欄に貼り付けて「<b>Key を確認</b>」を押します。「✓ Key を確認しました」と出れば完了です。</li>
   </ol>
   <h3>注意事項</h3>
   <ul class="steps">
@@ -376,6 +388,7 @@
     <li>無料枠では、会話の内容が Google のサービス改善に使われることがあります。機密や個人的な情報は話さないでください。</li>
     <li>Key が漏れたかもしれないときは、同じページで削除して作り直してください。</li>
     <li>Google 側の画面変更で、ボタンの名前が少し違っていることがあります。</li>
+    <li><b>免責事項：</b>このアプリは Google の Gemini サービスだけを使って動きます。開発者はサーバーを持たず、会話・音声・API Key を収集も保存もしません。これらは Google にだけ送信され、設定はお使いの端末にだけ保存されます。</li>
   </ul>
   </div>
   <div data-only="en">
@@ -388,7 +401,7 @@
     <li>Press "<b>Create API key</b>".</li>
     <li>If you are asked to choose a project, pick "Create API key in new project".</li>
     <li>A long string of letters and numbers appears. Press "<b>Copy</b>".</li>
-    <li>Come back to this page, paste it into the "Gemini API Key" field, and press "<b>Load model list</b>". When it says "Loaded", you are done.</li>
+    <li>Come back to this page, paste it into the "Gemini API Key" field, and press "<b>Check key</b>". When it says "✓ Key confirmed", you are done.</li>
   </ol>
   <h3>Good to know</h3>
   <ul class="steps">
@@ -398,6 +411,7 @@
     <li>On the free tier, Google may use conversation content to improve its services. Do not say anything confidential or sensitive.</li>
     <li>If you think your key has leaked, delete it on the same page and create a new one.</li>
     <li>Button names may differ slightly after Google updates its site.</li>
+    <li><b>Disclaimer:</b> this app runs entirely on Google's Gemini service. The developer has no server and does not collect or store your conversations, voice or API key; they are sent only to Google, and your settings stay on your own device.</li>
   </ul>
   </div>
   <div class="actions">
@@ -407,7 +421,7 @@
 
 <script>
 'use strict';
-const VERSION = '2026-12-18 v19'; // shown in the settings dialog, to tell which copy a browser has loaded
+const VERSION = 'v1.0.20'; // shown in the settings dialog, to tell which copy a browser has loaded
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const $ = id => document.getElementById(id);
 
@@ -434,7 +448,14 @@ const STR = {
   // settings
   keyPh: ['在 Google AI Studio 免費取得', 'Google AI Studio で無料で取得', 'Free from Google AI Studio'],
   keyHelp: ['如何取得？', '取得方法', 'How to get one'],
-  loadModels: ['讀取模型清單', 'モデル一覧を読み込む', 'Load model list'],
+  keyCheck: ['確認 Key', 'Key を確認', 'Check key'],
+  keyEdit: ['更改 Key', 'Key を変更', 'Change key'],
+  keyStep: ['① 貼上 Key　→　② 按「確認 Key」', '① Key を貼り付ける　→　②「Key を確認」を押す', '① Paste your key  →  ② Press "Check key"'],
+  keyTodo: ['這個 Key 還沒確認，請按「確認 Key」。', 'この Key はまだ確認されていません。「Key を確認」を押してください。',
+    'This key has not been checked yet. Press "Check key".'],
+  keyChecking: ['確認中…', '確認中…', 'Checking…'],
+  keyOk: ['✓ Key 已確認，可以開始使用。', '✓ Key を確認しました。使い始められます。', '✓ Key confirmed. You are ready to go.'],
+  reload: ['重新讀取模型清單', 'モデル一覧を読み込み直す', 'Reload model list'],
   keyNote: ['只存在這台電腦這個瀏覽器的 localStorage，只會送到 Google 的 API。',
     'このブラウザの localStorage にだけ保存され、Google の API にだけ送信されます。',
     'Stored only in this browser\'s localStorage and sent only to Google\'s API.'],
@@ -487,9 +508,10 @@ const STR = {
     'モデルが使えない・混雑している・上限に達したときは、一覧の他のモデルに自動で切り替わります。',
     'When a model is unavailable, busy or out of quota, another one from the list is used automatically.'],
   done: ['完成', '完了', 'Done'],
-  version: ['版本 {0}', 'バージョン {0}', 'Version {0}'],
   helpTitle: ['如何取得 Gemini API Key', 'Gemini API Key の取得方法', 'How to get a Gemini API key'],
   helpOk: ['我知道了', 'わかりました', 'Got it'],
+  update: ['有新版本，點這裡更新(進行中的對話會結束)', '新しいバージョンがあります。ここを押して更新(進行中の会話は終了します)',
+    'A new version is available. Tap here to update (this ends the current conversation)'],
   appBtn: ['📱 加到手機主畫面', '📱 ホーム画面に追加', '📱 Add to home screen'],
   appTitle: ['加到手機主畫面', 'スマホのホーム画面に追加', 'Add to your phone\'s home screen'],
   appName: ['會話練習', '会話練習', 'Talk Practice'],
@@ -507,8 +529,8 @@ const STR = {
   quotaModel: ['「{0}」已達免費額度上限({1})。', '「{0}」は無料枠の上限に達しました({1})。', '"{0}" has reached its free quota ({1}).'],
   e400: ['請求被拒絕(API Key 或模型設定可能有誤)', 'リクエストが拒否されました(API Key かモデルの設定に誤りがある可能性)', 'Request rejected (the API key or model setting may be wrong)'],
   e403: ['API Key 無效或沒有權限', 'API Key が無効か、権限がありません', 'The API key is invalid or lacks permission'],
-  e404: ['找不到模型，請到設定按「讀取模型清單」重新選擇', 'モデルが見つかりません。設定で「モデル一覧を読み込む」を押して選び直してください',
-    'Model not found. Press "Load model list" in Settings and choose again'],
+  e404: ['找不到模型，請到設定的「進階」按「重新讀取模型清單」', 'モデルが見つかりません。設定の「詳細」で「モデル一覧を読み込み直す」を押してください',
+    'Model not found. Press "Reload model list" under Advanced in Settings'],
   e429: ['已達免費額度上限，請稍等一下再試', '無料枠の上限に達しました。しばらくしてからお試しください', 'Free quota reached. Please try again later'],
   e503: ['模型暫時忙碌，請稍後再試', 'モデルが一時的に混雑しています。しばらくしてからお試しください', 'The model is busy. Please try again later'],
   eCall: ['呼叫失敗', '呼び出しに失敗しました', 'Request failed'],
@@ -680,6 +702,7 @@ let player = null;     // current <audio>
 let ttsNoted = false;  // the "Gemini TTS quota is used up" notice is shown once per page load
 const noted = new Set(); // quota fallbacks already announced ("A -> B")
 let quiet = 0;         // >0 while a background request runs that must not touch the status line
+let keyEditing = false; // the confirmed API key has been unlocked for editing
 // Live API session. state: off | connecting | on | paused (closed for inactivity, resumable)
 const live = {
   state: 'off', ws: null, model: null, handle: null, lean: 0, tried: [], retries: 0, timer: 0,
@@ -705,7 +728,7 @@ for (const [v, label] of SCENARIOS) $('scenario').add(new Option(label[uiIdx()],
   }
   fillSelect('chatModel', m.chatModel); fillSelect('ttsModel', m.ttsModel); fillSelect('liveModel', m.liveModel);
 }
-for (const k of ['lang', 'scenario', 'apiKey', 'mode', 'turnWait', 'liveModel', 'chatModel', 'ttsModel', 'engine', 'voice', 'rate', 'custom']) {
+for (const k of ['lang', 'scenario', 'mode', 'turnWait', 'liveModel', 'chatModel', 'ttsModel', 'engine', 'voice', 'rate', 'custom']) {
   $(k).value = cfg(k);
   $(k).addEventListener('change', () => { setCfg(k, $(k).value.trim()); if (k === 'rate') showRate(); });
 }
@@ -741,8 +764,9 @@ function applyUi() {
   $('scenario').value = scene;
   for (const o of $('lang').options) o.textContent = LANGS[o.value].name[i];
   for (const o of $('voice').options) o.textContent = t('voiceFmt', o.value, t(o.parentElement.dataset.tl), t('v_' + o.value));
-  $('ver').textContent = t('version', VERSION);
+  $('ver').textContent = `${VERSION} powered by Johnny`;
   applyLang();
+  renderKey();
   if (live.state !== 'off') liveStatus();
 }
 applyUi();
@@ -759,7 +783,7 @@ const applyScenario = () => { document.body.dataset.scenario = $('scenario').val
 $('scenario').addEventListener('change', () => {
   applyScenario();
   // "自訂" needs its text, which lives in the settings: open them on the field
-  if ($('scenario').value === 'custom' && !cfg('custom')) { $('dlg').showModal(); $('custom').focus(); }
+  if ($('scenario').value === 'custom' && !cfg('custom')) openSettings($('custom'));
 });
 applyScenario();
 for (const k of ['mode', 'liveModel', 'voice', 'turnWait']) {
@@ -773,7 +797,7 @@ $('showText').addEventListener('change', () => {
 const showRate = () => { $('rateVal').textContent = Number($('rate').value).toFixed(2) + '×'; };
 $('rate').addEventListener('input', showRate); showRate();
 
-$('btnSettings').onclick = () => $('dlg').showModal();
+$('btnSettings').onclick = () => openSettings();
 $('btnClose').onclick = () => $('dlg').close();
 $('btnKeyHelp').onclick = () => $('help').showModal();
 $('btnHelpClose').onclick = () => $('help').close();
@@ -817,7 +841,7 @@ $('send').onclick = () => sendUser($('text').value);
 $('text').addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendUser($('text').value); }
 });
-$('btnModels').onclick = loadModels;
+$('btnModels').onclick = () => loadModels();
 
 function status(t) { $('status').textContent = t || ''; }
 function el(tag, cls, text) {
@@ -856,7 +880,7 @@ const inflight = new Map(); // model -> start time of the request being waited o
 function cancelled() { const e = new Error('cancelled'); e.cancelled = true; return e; }
 async function gemini(model, body, retries = 0, timeoutMs = 20000, signal) {
   const key = cfg('apiKey');
-  if (!key) { $('dlg').showModal(); throw new Error(t('needKey')); }
+  if (!key) { openSettings(); throw new Error(t('needKey')); }
   const label = $('status').textContent.replace(/\s*\(.*$/, '') || t('working');
   for (let attempt = 0; ; attempt++) {
     if (signal?.aborted) throw cancelled();
@@ -996,24 +1020,66 @@ async function listModels() {
   fillSelect('chatModel', chatModel); fillSelect('ttsModel', ttsModel); fillSelect('liveModel', liveModel);
   return { chatModel, ttsModel, liveModel };
 }
-async function loadModels() {
+// ---------- the API key in the settings ----------
+// A key counts as confirmed once the model list could be read with it. A confirmed key is shown
+// locked, so it cannot be changed by accident; "更改 Key" unlocks it. The line under the field
+// always says what to do next, that the key works, or why Google refused it.
+function renderKey(problem) {
+  const has = !!cfg('apiKey');
+  const locked = has && !!cachedModels() && !keyEditing;
+  $('apiKey').readOnly = locked;
+  $('btnModels').hidden = locked;
+  $('btnKeyEdit').hidden = !locked;
+  const s = $('keyState');
+  s.className = 'keystate' + (problem ? ' bad' : locked ? ' good' : '');
+  s.textContent = problem || (locked ? t('keyOk') : has && !keyEditing ? t('keyTodo') : t('keyStep'));
+}
+// Opens the settings. With a confirmed key the cursor starts away from the key field.
+function openSettings(focus) {
+  keyEditing = false;
+  $('apiKey').value = cfg('apiKey');
+  renderKey();
+  if (!$('dlg').open) $('dlg').showModal();
+  (focus || ($('apiKey').readOnly ? $('btnClose') : $('apiKey'))).focus();
+}
+// announce: also report how many models were found (the "reload" button under Advanced).
+async function loadModels(announce) {
   const key = $('apiKey').value.trim();
-  if (!key) { alert(t('needKeyFirst')); return; }
+  if (!key) { renderKey(t('needKeyFirst')); $('apiKey').focus(); return; }
   setCfg('apiKey', key);
-  $('btnModels').disabled = true;
+  $('btnModels').disabled = $('btnReload').disabled = true;
+  $('keyState').className = 'keystate';
+  $('keyState').textContent = t('keyChecking');
   try {
     const m = await listModels();
     // keep the user's choice when it is still offered; otherwise take the first of the list
     for (const kind of ['chatModel', 'ttsModel', 'liveModel']) {
       if (m[kind].length && !m[kind].includes(cfg(kind))) { setCfg(kind, m[kind][0]); fillSelect(kind, m[kind]); }
     }
-    alert(t('loaded', m.liveModel.length, m.chatModel.length, m.ttsModel.length));
+    keyEditing = false;
+    renderKey();
+    if ($('dlg').open && document.activeElement === $('apiKey')) $('btnClose').focus();   // done here: move on
+    if (announce === true) alert(t('loaded', m.liveModel.length, m.chatModel.length, m.ttsModel.length));
   } catch (e) {
-    alert(e.message);
+    keyEditing = true;   // let the key be corrected
+    renderKey(e.message);
   } finally {
-    $('btnModels').disabled = false;
+    $('btnModels').disabled = $('btnReload').disabled = false;
   }
 }
+$('apiKey').value = cfg('apiKey');
+$('apiKey').addEventListener('input', () => { keyEditing = true; renderKey(); });
+$('apiKey').addEventListener('change', () => {
+  const v = $('apiKey').value.trim();
+  if (v === cfg('apiKey')) return;
+  setCfg('apiKey', v);
+  localStorage.removeItem('nk.models');   // a different key has to be confirmed again
+  renderKey();
+});
+// A pasted key is checked right away, so the extra press is not needed.
+$('apiKey').addEventListener('paste', () => setTimeout(() => { if ($('apiKey').value.trim().length >= 20) loadModels(); }, 0));
+$('btnKeyEdit').onclick = () => { keyEditing = true; renderKey(); $('apiKey').focus(); $('apiKey').select(); };
+$('btnReload').onclick = () => loadModels(true);
 // Call the configured model; if it is gone (404), walk the live model list, newest first,
 // and remember the first one that answers. The list still contains models that are
 // closed to new users, so a listed name is not proof that it works.
@@ -1476,7 +1542,7 @@ function nextLiveModel() {
   return [cfg('liveModel'), ...(cachedModels()?.liveModel || LIVE_DEFAULT)].find(n => !live.tried.includes(n));
 }
 function liveStart() {
-  if (!cfg('apiKey')) { $('dlg').showModal(); sys(t('needKey'), 'err'); return; }
+  if (!cfg('apiKey')) { openSettings(); sys(t('needKey'), 'err'); return; }
   if (!window.WebSocket || !navigator.mediaDevices?.getUserMedia) {
     sys(t('noLive'), 'err');
     return;
@@ -1884,7 +1950,38 @@ $('mic').onclick = () => {
   status(t('listening'));
 };
 
-if (!cfg('apiKey')) $('dlg').showModal();
+if (!cfg('apiKey')) openSettings();
+
+// ---------- update notice ----------
+// Browsers and home-screen apps keep showing a saved copy of this page for a while. Ask the
+// server for the current copy (skipping that saved one), read its version number, and offer an
+// update when it is higher, so a server that is briefly behind never offers a downgrade.
+// "v1.0.20" -> 1000020. Copies published before this numbering said "v19": read as v1.0.19.
+function verNum(s) {
+  const m = /v(\d+)(?:\.(\d+)\.(\d+))?/.exec(s || '');
+  if (!m) return 0;
+  return m[2] === undefined ? 1e6 + Number(m[1]) : Number(m[1]) * 1e6 + Number(m[2]) * 1e3 + Number(m[3]);
+}
+let lastCheck = 0;
+async function checkUpdate() {
+  if (!/^https?:$/.test(location.protocol) || Date.now() - lastCheck < 5 * 60000) return;
+  lastCheck = Date.now();
+  try {
+    const res = await fetch(location.pathname, { cache: 'no-store' });
+    if (!res.ok) return;
+    const published = /const VERSION = '([^']+)'/.exec(await res.text())?.[1];
+    if (verNum(published) > verNum(VERSION)) $('update').hidden = false;
+  } catch {}
+}
+$('update').onclick = async () => {
+  $('update').disabled = true;
+  // refresh the saved copy first; a plain reload could show the old one again
+  try { await fetch(location.pathname, { cache: 'reload' }); } catch {}
+  location.reload();
+};
+setTimeout(checkUpdate, 3000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+setInterval(checkUpdate, 30 * 60000);
 </script>
 </body>
 </html>
