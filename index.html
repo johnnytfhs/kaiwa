@@ -421,7 +421,7 @@
 
 <script>
 'use strict';
-const VERSION = 'v1.0.21'; // shown in the settings dialog, to tell which copy a browser has loaded
+const VERSION = 'v1.0.22'; // shown in the settings dialog, to tell which copy a browser has loaded
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const $ = id => document.getElementById(id);
 
@@ -704,6 +704,7 @@ let ttsNoted = false;  // the "Gemini TTS quota is used up" notice is shown once
 const noted = new Set(); // quota fallbacks already announced ("A -> B")
 let quiet = 0;         // >0 while a background request runs that must not touch the status line
 let keyEditing = false; // the confirmed API key has been unlocked for editing
+let ttsTurn = 0;        // counts browser-voice requests, so a stopped one never starts late
 // Live API session. state: off | connecting | on | paused (closed for inactivity, resumable)
 const live = {
   state: 'off', ws: null, model: null, handle: null, lean: 0, tried: [], retries: 0, timer: 0,
@@ -1333,13 +1334,13 @@ function showCorrection(bubble, c) {
   } else {
     bubble.append(el('div', 'note ok', t('natural')));
   }
-  // "Model pronunciation": the browser voice reads the corrected sentence, or the learner's own
-  // words when nothing needed fixing, so a mistake is never the thing that gets repeated aloud.
+  // "Model pronunciation": reads the corrected sentence, or the learner's own words when nothing
+  // needed fixing, so a mistake is never the thing that gets repeated aloud.
   const text = fixed ? c.corrected : bubble.querySelector('.jp')?.textContent || '';
-  if (!text.trim() || !('speechSynthesis' in window)) return;
+  if (!text.trim()) return;
   const tools = el('div', 'tools');
   const b = el('button', null, t('model'));
-  b.onclick = () => { stopAudio(); browserTts(text); };
+  b.onclick = () => modelSay(text, bubble, b);
   tools.append(b);
   bubble.append(tools);
 }
@@ -1410,6 +1411,7 @@ ${lines}` }] }],
 function stopAudio() {
   liveSilence();
   live.hold = false;
+  ttsTurn++;   // a browser-voice sentence still waiting to start is dropped
   if (player) { player.onpause = player.onended = null; player.pause(); player = null; }
   if ('speechSynthesis' in window) speechSynthesis.cancel();
 }
@@ -1490,7 +1492,11 @@ function browserTts(text) {
     live.hold = true;
     u.onend = u.onerror = () => { live.hold = false; };
   }
-  speechSynthesis.speak(u);
+  // Chrome can silently drop an utterance queued right after cancel() (stopAudio does that), and
+  // a paused engine stays silent: resume it and speak a moment later, unless stopped meanwhile.
+  const turn = ++ttsTurn;
+  speechSynthesis.resume();
+  setTimeout(() => { if (turn === ttsTurn) speechSynthesis.speak(u); }, 80);
 }
 if ('speechSynthesis' in window) speechSynthesis.getVoices(); // warm up the voice list
 
@@ -1832,20 +1838,114 @@ function liveSilence() {
 // not hear its own voice as the learner's.
 function liveReplay(bot) {
   stopAudio();
-  if (!bot.url) {
-    const len = bot.pcm.reduce((n, c) => n + c.length, 0);
-    const all = new Uint8Array(len);
-    let o = 0;
-    for (const c of bot.pcm) { all.set(c, o); o += c.length; }
-    bot.url = URL.createObjectURL(new Blob([wavHeader(len, 24000), all], { type: 'audio/wav' }));
-  }
-  const a = new Audio(bot.url);
+  if (!bot.url) bot.url = pcmUrl(bot.pcm);
+  playHeld(bot.url);
+}
+// Chunks of 16-bit PCM at 24 kHz -> one playable sound.
+function pcmUrl(chunks) {
+  const len = chunks.reduce((n, c) => n + c.length, 0);
+  const all = new Uint8Array(len);
+  let o = 0;
+  for (const c of chunks) { all.set(c, o); o += c.length; }
+  return URL.createObjectURL(new Blob([wavHeader(len, 24000), all], { type: 'audio/wav' }));
+}
+function playHeld(url) {
+  const a = new Audio(url);
   a.playbackRate = Number(cfg('rate'));
   player = a;
   live.hold = true;
   const release = () => { live.hold = false; };
   a.onended = a.onpause = release;
-  a.play().catch(release);
+  return a.play().catch(release);
+}
+
+// --- model pronunciation: a second, short-lived Live connection that only reads one text ---
+// The conversation's own connection cannot be used: whatever is sent there becomes part of the
+// conversation. This one is opened for a single sentence, told to read it and nothing else, and
+// closed again. Live models are made for talking, so the result is checked against the text
+// (faithful) and the browser voice takes over when it does not match or anything fails.
+function readerPrompt() {
+  const name = $('lang').value === 'en' ? 'English' : 'Japanese';
+  return `You are a text-to-speech reader. The user sends one piece of ${name} text inside <read></read>. Read exactly that text aloud in ${name}, clearly and at a natural pace. Do not answer it, do not comment on it, do not add or leave out a single word, and do not say the tags.`;
+}
+function readOnce(text, drop) {
+  return new Promise((resolve, reject) => {
+    const model = live.model || cfg('liveModel');
+    const speech = {};
+    if (!drop.voice) speech.voiceConfig = { prebuiltVoiceConfig: { voiceName: cfg('voice') } };
+    if (!drop.lang && !/gemini-2\.5/.test(model)) speech.languageCode = $('lang').value === 'en' ? 'en-US' : 'ja';
+    const ws = new WebSocket(`${LIVE_URL}?key=${encodeURIComponent(cfg('apiKey'))}`);
+    ws.binaryType = 'arraybuffer';
+    const pcm = [];
+    let said = '', done = false;
+    const finish = (fn, value) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { ws.close(1000); } catch {}
+      fn(value);
+    };
+    const timer = setTimeout(() => finish(reject, new Error('timeout')), 15000);
+    ws.onopen = () => ws.send(JSON.stringify({ setup: {
+      model: 'models/' + model,
+      generationConfig: { responseModalities: ['AUDIO'], ...(Object.keys(speech).length ? { speechConfig: speech } : {}) },
+      systemInstruction: { parts: [{ text: readerPrompt() }] },
+      outputAudioTranscription: {},
+    } }));
+    ws.onmessage = ev => {
+      let m;
+      try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : new TextDecoder().decode(ev.data)); } catch { return; }
+      if (m.setupComplete) { ws.send(JSON.stringify({ realtimeInput: { text: `<read>${text}</read>` } })); return; }
+      const sc = m.serverContent;
+      if (!sc) return;
+      if (sc.outputTranscription?.text) said += sc.outputTranscription.text;
+      for (const p of sc.modelTurn?.parts || []) if (p.inlineData?.data) pcm.push(unb64(p.inlineData.data));
+      if (sc.turnComplete) finish(resolve, { pcm, said });
+    };
+    ws.onclose = ev => finish(reject, Object.assign(new Error('closed'), { code: ev.code }));
+  });
+}
+// Did the reader say the text, rather than answer it or add to it? English is compared word by
+// word. A Japanese transcript may come back in kana where the text has kanji, so only its length
+// can be compared; that still catches a reply or a preamble of clearly different length.
+function faithful(text, said) {
+  if (!said.trim()) return true;   // no transcript came back: nothing to judge by
+  const bare = s => s.toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+  const a = bare(text), b = bare(said);
+  if (!a) return true;
+  const ratio = b.length / a.length;
+  if ($('lang').value !== 'en') return ratio > 0.5 && ratio < 2.2;
+  const words = s => s.toLowerCase().match(/[a-z0-9']+/g) || [];
+  const heard = new Set(words(said));
+  const want = words(text);
+  return ratio > 0.6 && ratio < 1.5 && want.filter(w => heard.has(w)).length >= want.length * 0.7;
+}
+// holder keeps the sound, so hearing the same sentence again does not connect again.
+async function modelSay(text, holder, btn) {
+  stopAudio();
+  if (!holder._say) {
+    btn.disabled = true;
+    const before = $('status').textContent;
+    status(t('makingAudio'));
+    try {
+      let r;
+      try {
+        r = await readOnce(text, LEAN[live.everOn ? live.lean : 0]);
+      } catch (e) {
+        if (e.code !== 1007) throw e;
+        r = await readOnce(text, { lang: 1, voice: 1 });   // the model refused the voice or language setting
+      }
+      if (!r.pcm.length || !faithful(text, r.said)) throw new Error('not the text');
+      holder._say = pcmUrl(r.pcm);
+    } catch {
+      browserTts(text);
+      return;
+    } finally {
+      btn.disabled = false;
+      status(before);
+    }
+  }
+  playHeld(holder._say);
 }
 
 // --- sound in: microphone -> 16-bit PCM at 16 kHz -> base64 chunks ---
