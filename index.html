@@ -421,7 +421,7 @@
 
 <script>
 'use strict';
-const VERSION = 'v1.0.20'; // shown in the settings dialog, to tell which copy a browser has loaded
+const VERSION = 'v1.0.21'; // shown in the settings dialog, to tell which copy a browser has loaded
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const $ = id => document.getElementById(id);
 
@@ -553,6 +553,7 @@ const STR = {
   natural: ['✓ 說得很自然', '✓ 自然な言い方です', '✓ Sounds natural'],
   toggleSub: ['點一下顯示／隱藏字幕', 'クリックで字幕の表示/非表示', 'Click to show / hide the subtitle'],
   again: ['🔊 再聽一次', '🔊 もう一度聞く', '🔊 Play again'],
+  model: ['🔊 示範發音', '🔊 お手本の発音', '🔊 Model pronunciation'],
   gem: ['✨ Gemini 聲音', '✨ Gemini の声', '✨ Gemini voice'],
   gemTitle: ['用 Gemini 的自然聲音聽這一句(新的句子會用掉一次額度)', 'この文を Gemini の自然な声で聞く(新しい文は音声の枠を1回使います)',
     'Hear this sentence in Gemini\'s natural voice (a new sentence uses one speech request)'],
@@ -1324,13 +1325,23 @@ async function turn(userText, userBubble) {
 
 function showCorrection(bubble, c) {
   if (!c) return;
-  if (c.needed && c.corrected) {
+  const fixed = c.needed && c.corrected;
+  if (fixed) {
     const n = el('div', 'note fix');
     n.append(el('b', null, c.corrected), document.createTextNode(c.explanation || ''));
     bubble.append(n);
   } else {
     bubble.append(el('div', 'note ok', t('natural')));
   }
+  // "Model pronunciation": the browser voice reads the corrected sentence, or the learner's own
+  // words when nothing needed fixing, so a mistake is never the thing that gets repeated aloud.
+  const text = fixed ? c.corrected : bubble.querySelector('.jp')?.textContent || '';
+  if (!text.trim() || !('speechSynthesis' in window)) return;
+  const tools = el('div', 'tools');
+  const b = el('button', null, t('model'));
+  b.onclick = () => { stopAudio(); browserTts(text); };
+  tools.append(b);
+  bubble.append(tools);
 }
 
 function botBubble(r) {
@@ -1473,6 +1484,12 @@ function browserTts(text) {
   const exact = all.filter(([, tag]) => tag === l.stt).map(([x]) => x);
   const v = exact.length ? exact : all.filter(([, tag]) => tag.startsWith($('lang').value)).map(([x]) => x);
   if (v.length) u.voice = v.find(x => l.voices.test(x.name)) || v[0];
+  // During a Live session the microphone is held while this plays, or the partner would hear
+  // the computer's voice as the learner speaking.
+  if (live.state === 'on') {
+    live.hold = true;
+    u.onend = u.onerror = () => { live.hold = false; };
+  }
   speechSynthesis.speak(u);
 }
 if ('speechSynthesis' in window) speechSynthesis.getVoices(); // warm up the voice list
